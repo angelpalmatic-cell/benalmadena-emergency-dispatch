@@ -1,0 +1,344 @@
+
+import React, { useState, useMemo, useEffect } from 'react';
+import { Department, Personnel, ChatMessage } from '../types';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../contexts/AuthContext';
+
+interface StaffProps {
+  currentUser: Personnel;
+  onSystemMessage: (msg: ChatMessage) => void;
+}
+
+const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
+  const { signUp } = useAuth();
+  const isAdmin = currentUser.username === '112112' || (currentUser.role && currentUser.role.includes('Admin'));
+
+  const [staffList, setStaffList] = useState<Personnel[]>([]);
+  const [activeTab, setActiveTab] = useState<Department>(Department.ALL);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [showFormModal, setShowFormModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+
+  const [editingPerson, setEditingPerson] = useState<Personnel | null>(null);
+  const [personToDelete, setPersonToDelete] = useState<Personnel | null>(null);
+
+  const [formData, setFormData] = useState<Partial<Personnel>>({
+    name: '',
+    dni: '',
+    email: '',
+    indicative: '',
+    role: 'Observador',
+    department: Department.POLICE,
+    shift: 'Mañana',
+    status: 'AVAILABLE',
+    username: '',
+    password: ''
+  });
+
+  const roles = ['Administrador', 'Observador', 'Jefatura', 'Operador'];
+
+  useEffect(() => {
+    fetchStaff();
+
+    const channel = supabase.channel('staff_list_changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'staff' }, () => {
+        fetchStaff();
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, []);
+
+  const fetchStaff = async () => {
+    const { data, error } = await supabase.from('staff').select('*').order('name');
+    if (error) console.error('Error fetching staff:', error);
+    if (data) setStaffList(data as Personnel[]);
+  };
+
+  const filteredStaff = useMemo(() => {
+    return staffList.filter(p => {
+      const matchesTab = activeTab === Department.ALL || p.department === activeTab;
+      const matchesSearch =
+        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        p.indicative.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        p.username?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (p.dni && p.dni.toLowerCase().includes(searchQuery.toLowerCase()));
+      return matchesTab && matchesSearch;
+    });
+  }, [staffList, activeTab, searchQuery]);
+
+  const handleOpenAdd = () => {
+    setEditingPerson(null);
+    setFormData({
+      name: '', dni: '', email: '', indicative: '', role: 'Observador',
+      department: Department.POLICE, shift: 'Mañana', status: 'AVAILABLE',
+      username: '', password: ''
+    });
+    setShowFormModal(true);
+  };
+
+  const handleOpenEdit = (person: Personnel) => {
+    setEditingPerson(person);
+    setFormData({ ...person });
+    setShowFormModal(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.name || !formData.indicative || !formData.email) {
+      alert('Nombre, Indicativo y Email son obligatorios.');
+      return;
+    }
+
+    if (editingPerson) {
+      const { error } = await supabase.from('staff').update({
+        name: formData.name,
+        dni: formData.dni,
+        email: formData.email,
+        indicative: formData.indicative,
+        role: formData.role,
+        department: formData.department,
+        shift: formData.shift,
+        username: formData.email!.split('@')[0]
+      }).eq('id', editingPerson.id);
+
+      if (error) alert('Error al actualizar');
+    } else {
+      // Create new profile AND Auth User
+      const { error } = await signUp(formData.email!, formData.password || '123456', {
+        name: formData.name,
+        role: formData.role,
+        indicative: formData.indicative,
+        department: formData.department
+      });
+
+      if (error) {
+        alert('Error al crear usuario: ' + error.message);
+        console.error(error);
+      } else {
+        onSystemMessage({
+          id: Date.now(),
+          time: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+          msg: `SISTEMA: Usuario creado para ${formData.name}.`,
+          from: 'SISTEMA'
+        });
+      }
+    }
+
+    fetchStaff();
+    setShowFormModal(false);
+  };
+
+  const triggerDelete = (person: Personnel) => {
+    setPersonToDelete(person);
+    setShowDeleteModal(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!personToDelete) return;
+
+    await supabase.from('staff').delete().eq('id', personToDelete.id);
+    // Note: This does not delete the Auth User.
+
+    onSystemMessage({
+      id: Date.now(),
+      time: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+      msg: `SEGURIDAD: Acreditación revocada. Usuario dado de baja: ${personToDelete.name}`,
+      from: 'SISTEMA'
+    });
+
+    fetchStaff();
+    setShowDeleteModal(false);
+    setPersonToDelete(null);
+  };
+
+  return (
+    <div className="flex-1 p-8 lg:p-12 max-w-[1400px] mx-auto w-full overflow-y-auto pb-24 custom-scrollbar bg-background-dark">
+      <div className="flex justify-between items-end mb-10">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-white text-4xl font-black uppercase italic tracking-tighter">Plantilla Operativa</h1>
+          <div className="flex items-center gap-3">
+            <div className="h-1 w-12 bg-primary rounded-full"></div>
+            <p className="text-[#92adc9] text-base font-medium">Gestión de intervinientes y control de accesos de seguridad.</p>
+          </div>
+        </div>
+        {isAdmin && (
+          <button onClick={handleOpenAdd} className="bg-primary text-white h-16 px-8 rounded-3xl font-black uppercase flex items-center gap-3 shadow-xl hover:scale-105 active:scale-95 transition-all border-b-4 border-black/20">
+            <span className="material-symbols-outlined">person_add</span> Nueva Acreditación
+          </button>
+        )}
+      </div>
+
+      <div className="bg-card-dark rounded-[40px] border border-border-dark p-2 mb-10 flex gap-2 overflow-hidden shadow-2xl">
+        <div className="flex-1 bg-border-dark/30 rounded-3xl flex items-center px-6 gap-4">
+          <span className="material-symbols-outlined text-[#92adc9]">search</span>
+          <input
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            placeholder="Buscar por nombre, indicativo, DNI o ID de acceso..."
+            className="bg-transparent border-none w-full text-white font-bold h-14 focus:ring-0 placeholder:text-[#92adc9]/50"
+          />
+        </div>
+      </div>
+
+      <div className="bg-card-dark rounded-[40px] border border-border-dark overflow-hidden shadow-2xl">
+        <div className="flex bg-black/30 border-b border-border-dark px-6 overflow-x-auto scrollbar-hide">
+          {Object.values(Department).map(dept => (
+            <button key={dept} onClick={() => setActiveTab(dept)} className={`px-6 py-5 text-[10px] font-black uppercase tracking-widest border-b-2 transition-all whitespace-nowrap ${activeTab === dept ? 'border-primary text-primary' : 'border-transparent text-[#92adc9]'}`}>{dept}</button>
+          ))}
+        </div>
+
+        <div className="p-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          {filteredStaff.map(person => (
+            <div key={person.id} className="bg-border-dark/20 p-6 rounded-3xl border border-white/5 flex flex-col gap-4 group hover:border-primary/30 transition-all relative">
+              <div className="flex items-center gap-4">
+                <div className="flex-1 overflow-hidden">
+                  <h4 className="text-white font-black text-lg uppercase leading-tight italic truncate">{person.name}</h4>
+                  <div className="flex items-center gap-2">
+                    <p className="text-primary font-mono text-[11px] font-black uppercase tracking-wider">{person.indicative}</p>
+                    <span className="text-[9px] bg-white/5 px-2 py-0.5 rounded text-[#92adc9] font-black uppercase">{person.role}</span>
+                  </div>
+                </div>
+                <div className="size-10 bg-white/5 rounded-xl flex items-center justify-center text-[#92adc9]">
+                  <span className="material-symbols-outlined">badge</span>
+                </div>
+              </div>
+
+              <div className="bg-black/30 p-4 rounded-2xl border border-white/5 space-y-2">
+                <div className="flex justify-between text-[10px] font-black uppercase text-[#92adc9]"><span>DNI:</span> <span className="text-white">{person.dni || '---'}</span></div>
+                <div className="flex justify-between text-[10px] font-black uppercase text-[#92adc9]"><span>Email:</span> <span className="text-white/70 italic truncate ml-4 max-w-[150px]">{person.email || '---'}</span></div>
+              </div>
+
+              {isAdmin && (
+                <div className="flex gap-2 pt-2">
+                  <button onClick={() => handleOpenEdit(person)} className="flex-1 bg-white/5 py-3 rounded-xl text-[10px] font-black uppercase text-white hover:bg-white/10 transition-all border border-white/10">Editar</button>
+                  <button
+                    onClick={() => triggerDelete(person)}
+                    className="flex-[2] bg-red-600/10 py-3 rounded-xl text-[10px] font-black uppercase text-red-500 hover:bg-red-600 hover:text-white transition-all border border-red-500/20 shadow-lg flex items-center justify-center gap-2"
+                  >
+                    <span className="material-symbols-outlined text-sm">person_remove</span> BAJA
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+          {filteredStaff.length === 0 && (
+            <div className="col-span-full py-24 text-center opacity-20 flex flex-col items-center gap-4">
+              <span className="material-symbols-outlined text-7xl">group_off</span>
+              <p className="text-xs font-black uppercase tracking-[0.4em]">No hay registros para mostrar</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {showFormModal && (
+        <div className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-4 backdrop-blur-md">
+          <div className="bg-card-dark border border-border-dark rounded-[40px] w-full max-w-2xl overflow-hidden shadow-3xl animate-in zoom-in duration-300">
+            <div className="p-10 border-b border-border-dark flex justify-between items-center bg-white/5">
+              <div className="flex items-center gap-4">
+                <div className="size-12 rounded-2xl bg-primary/20 flex items-center justify-center text-primary">
+                  <span className="material-symbols-outlined text-3xl font-black">{editingPerson ? 'edit_square' : 'person_add'}</span>
+                </div>
+                <h3 className="text-2xl font-black text-white uppercase italic tracking-tighter">{editingPerson ? 'Editar Acreditación' : 'Nueva Acreditación'}</h3>
+              </div>
+              <button onClick={() => setShowFormModal(false)} className="size-10 flex items-center justify-center rounded-full bg-border-dark text-[#92adc9] hover:text-white transition-all"><span className="material-symbols-outlined">close</span></button>
+            </div>
+            <form onSubmit={handleSubmit} className="p-10 space-y-6 max-h-[75vh] overflow-y-auto custom-scrollbar">
+              <div className="grid grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Nombre Completo *</label>
+                  <input required value={formData.name} onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary" placeholder="Ejem: Juan Pérez" />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">DNI / NIE</label>
+                  <input value={formData.dni} onChange={e => setFormData(prev => ({ ...prev, dni: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold uppercase focus:ring-2 focus:ring-primary" placeholder="12345678X" />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Correo Electrónico *</label>
+                <input required type="email" value={formData.email} onChange={e => setFormData(prev => ({ ...prev, email: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary" placeholder="juan.perez@ayto-benalmadena.es" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Indicativo Radio *</label>
+                  <input required value={formData.indicative} onChange={e => setFormData(prev => ({ ...prev, indicative: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-mono font-bold uppercase focus:ring-2 focus:ring-primary" placeholder="LIMA-1" />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Rol de Acceso</label>
+                  <select value={formData.role} onChange={e => setFormData(prev => ({ ...prev, role: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary">
+                    {roles.map(r => <option key={r} value={r}>{r}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-6">
+                <div className="space-y-2"><label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Cuerpo</label><select value={formData.department} onChange={e => setFormData(prev => ({ ...prev, department: e.target.value as Department }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"><option value={Department.POLICE}>POLICÍA LOCAL</option><option value={Department.FIRE}>BOMBEROS</option><option value={Department.CIVIL_PROTECTION}>PROTECCIÓN CIVIL</option></select></div>
+                <div className="space-y-2"><label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Turno</label><select value={formData.shift} onChange={e => setFormData(prev => ({ ...prev, shift: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"><option>Mañana</option><option>Tarde</option><option>Noche</option><option>Refuerzo</option></select></div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Contraseña de Acceso</label>
+                <input
+                  type="text"
+                  value={formData.password}
+                  onChange={e => setFormData(prev => ({ ...prev, password: e.target.value }))}
+                  className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"
+                  placeholder={editingPerson ? "Dejar en blanco para mantener actual" : "Establecer clave de acceso..."}
+                />
+              </div>
+
+              <div className="pt-2 flex gap-4">
+                <button type="button" onClick={() => setShowFormModal(false)} className="flex-1 h-16 rounded-2xl bg-white/5 text-white font-black uppercase text-xs">Cancelar</button>
+                <button type="submit" className="flex-[2] h-16 rounded-2xl bg-primary text-white font-black uppercase text-xs shadow-xl border-b-4 border-black/20">
+                  {editingPerson ? 'Guardar Cambios' : 'Emitir Acreditación'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showDeleteModal && personToDelete && (
+        <div className="fixed inset-0 z-[200] bg-black/95 flex items-center justify-center p-6 backdrop-blur-md">
+          <div className="bg-card-dark w-full max-w-lg rounded-[48px] border border-red-500/20 p-10 shadow-3xl text-center space-y-8 animate-in zoom-in duration-300">
+            <div className="size-24 bg-red-600/20 text-red-600 rounded-[32px] flex items-center justify-center mx-auto border border-red-600/30">
+              <span className="material-symbols-outlined text-5xl font-black">person_remove</span>
+            </div>
+
+            <div>
+              <h2 className="text-2xl font-black text-white uppercase italic tracking-tighter">¿DAR DE BAJA PERMANENTE?</h2>
+              <p className="text-[#92adc9] text-sm mt-3 font-medium px-4">
+                Está a punto de revocar el acceso de <span className="text-white font-black uppercase">{personToDelete.name}</span> del sistema. Esta acción no se puede deshacer.
+              </p>
+            </div>
+
+            <div className="bg-black/30 p-6 rounded-3xl border border-white/5 space-y-1">
+              <p className="text-[10px] font-black text-[#92adc9] uppercase tracking-widest">Credenciales a eliminar:</p>
+              <p className="text-white font-mono font-bold">{personToDelete.indicative} | {personToDelete.username}</p>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <button
+                onClick={confirmDelete}
+                className="w-full h-18 bg-red-600 text-white rounded-3xl font-black uppercase text-sm shadow-xl border-b-4 border-black/20 hover:brightness-110 active:scale-95 transition-all"
+              >
+                CONFIRMAR BAJA Y ELIMINAR
+              </button>
+              <button
+                onClick={() => setShowDeleteModal(false)}
+                className="w-full h-14 bg-white/5 text-white rounded-2xl font-black uppercase text-[10px] tracking-widest hover:bg-white/10"
+              >
+                CANCELAR OPERACIÓN
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default Staff;

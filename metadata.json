@@ -1,0 +1,10 @@
+
+{
+  "name": "Benalmádena Emergency Dispatch",
+  "description": "A high-performance, dark-themed emergency management and dispatch system for municipal emergency services. Features real-time unit tracking, incident reporting, and personnel management.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ]
+}
