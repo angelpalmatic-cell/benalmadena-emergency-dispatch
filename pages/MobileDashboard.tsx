@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { Personnel, Incident, ChatMessage } from '../types';
 import { supabase } from '../lib/supabase';
+import { siren } from '../lib/siren';
 
 interface MobileDashboardProps {
   currentUser: Personnel;
@@ -60,14 +61,37 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
         setAssignedIncident(myIncident);
         if (lastAlertedId.current !== myIncident.id && !myIncident.acceptedAt) {
           setShowAlert(true);
+
+          // Trigger Siren
+          siren.play();
+
+          // Trigger Notification
           if (Notification.permission === 'granted') {
-            new Notification('🚨 NUEVO AVISO', { body: `${myIncident.type} en ${myIncident.location}`, icon: '/icon.png' });
+            // Use Service Worker registration if available for better persistent notification on Android
+            if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
+              navigator.serviceWorker.ready.then(registration => {
+                registration.showNotification('🚨 EMERGENCIAS AVISO', {
+                  body: `${myIncident.type} - Toca para abrir`,
+                  icon: '/vite.svg', // Fallback icon
+                  vibrate: [200, 100, 200, 100, 200, 100, 200],
+                  tag: 'emergency-alert',
+                  renotify: true,
+                  requireInteraction: true // Keep it on screen
+                });
+              });
+            } else {
+              new Notification('🚨 EMERGENCIAS AVISO', {
+                body: `${myIncident.type} - ${myIncident.location}`,
+                icon: '/vite.svg'
+              });
+            }
           }
           lastAlertedId.current = myIncident.id;
         }
       } else {
         setAssignedIncident(null);
         setShowAlert(false);
+        siren.stop(); // Stop if incident removed or accepted elsewhere
       }
     };
 
@@ -307,7 +331,7 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
         <div className="fixed inset-0 z-[100] bg-red-600 flex flex-col items-center justify-center p-8 text-center">
           <h1 className="text-4xl font-black text-white uppercase italic mb-2">¡NUEVO AVISO!</h1>
           <p className="text-white font-bold text-xl mb-10">{assignedIncident?.type} en {assignedIncident?.location}</p>
-          <button onClick={() => { setShowAlert(false); updateStatus('BUSY'); }} className="w-full max-w-sm bg-white text-red-600 py-6 rounded-3xl text-xl font-black uppercase shadow-2xl">Aceptar</button>
+          <button onClick={() => { setShowAlert(false); siren.stop(); updateStatus('BUSY'); }} className="w-full max-w-sm bg-white text-red-600 py-6 rounded-3xl text-xl font-black uppercase shadow-2xl animate-bounce">Aceptar AVISO</button>
         </div>
       )}
     </div>
