@@ -1,67 +1,48 @@
 
-// Service Worker for Emergencias Benalmádena v2.0
-// This is the core engine for background alerts.
+// SW v3.0 - Emergencias Benalmádena
+// Proceso de Alerta de Nivel Operativo
 
-self.addEventListener('install', (event) => {
-    self.skipWaiting();
-});
+self.addEventListener('install', (e) => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(clients.claim()));
 
-self.addEventListener('activate', (event) => {
-    event.waitUntil(clients.claim());
-});
-
-// Handle Notification Clicks
-self.addEventListener('notificationclick', (event) => {
-    event.notification.close();
-
-    // Bring the user back to the app immediately
-    event.waitUntil(
-        clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-            // If a window is already open, focus it
-            if (clientList.length > 0) {
-                let client = clientList[0];
-                for (let i = 0; i < clientList.length; i++) {
-                    if (clientList[i].focused) {
-                        client = clientList[i];
-                    }
-                }
-                return client.focus();
-            }
-            // If no window is open, open the app
-            return clients.openWindow('/');
-        })
-    );
-});
-
-// CRITICAL PUSH HANDLER
-// This wakes up the device from the cloud
 self.addEventListener('push', (event) => {
-    let data = { title: '🚨 EMERGENCIA CRÍTICA', body: 'Nueva incidencia asignada. Pulsa para ver.' };
+    console.log('SW: Push recibido');
+
+    let title = '🚨 EMERGENCIA';
+    let body = 'Aviso de evacuación o intervención.';
 
     try {
         if (event.data) {
-            data = event.data.json();
+            const data = event.data.json();
+            title = data.title || title;
+            body = data.body || body;
         }
     } catch (e) {
-        if (event.data) data.body = event.data.text();
+        body = event.data ? event.data.text() : body;
     }
 
-    // High Priority Notification Options
     const options = {
-        body: data.body,
+        body: body,
         icon: '/vite.svg',
         badge: '/vite.svg',
-        // Extreme vibration pattern: 2s vibrate, 0.5s pause (Repeated for importance)
-        vibrate: [2000, 500, 2000, 500, 2000, 200, 100, 200, 100, 200],
-        tag: 'emergency-dispatch',
+        vibrate: [500, 110, 500, 110, 450, 110, 200, 110, 170, 40, 450, 110, 200, 110, 170, 40, 500],
+        tag: 'emergency-alert',
         renotify: true,
-        requireInteraction: true, // IMPORTANT: Stays on screen till dismissed
-        silent: false,
-        timestamp: Date.now(),
-        data: { siren: true }
+        data: { url: '/' },
+        actions: [{ action: 'open', title: 'VER EMERGENCIA' }]
     };
 
     event.waitUntil(
-        self.registration.showNotification(data.title, options)
+        self.registration.showNotification(title, options)
+    );
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    event.waitUntil(
+        clients.matchAll({ type: 'window' }).then((clientList) => {
+            if (clientList.length > 0) return clientList[0].focus();
+            return clients.openWindow('/');
+        })
     );
 });

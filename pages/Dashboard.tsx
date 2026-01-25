@@ -168,9 +168,9 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
         timeline: newTimeline
       }).eq('id', selectedIncidentId);
 
-      // --- TRIGGER BACKGROUND PUSH (v3 Diagnostic) ---
-      console.log('Dashboard: Triggering diagnostic push (v3) for', personId);
-      supabase.functions.invoke('push-notifier-final-v3', {
+      // --- TRIGGER BACKGROUND PUSH (v4 Final Fix) ---
+      console.log('Dashboard: Triggering v4 push for', personId);
+      supabase.functions.invoke('push-notifier-final-v4', {
         body: {
           incident: incident,
           personnelIds: [personId]
