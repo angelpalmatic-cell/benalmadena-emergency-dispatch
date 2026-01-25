@@ -80,7 +80,7 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
     setFormData({
       name: '', dni: '', email: '', indicative: '', role: 'Observador',
       department: Department.POLICE, shift: 'Mañana', status: 'AVAILABLE',
-      username: '', password: ''
+      username: '', password: '', phoneNumber: ''
     });
     setShowFormModal(true);
   };
@@ -257,7 +257,7 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
 
       {
         showFormModal && (
-          <div className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-4 backdrop-blur-md">
+          <div className="fixed inset-0 z-[200] bg-black/95 flex items-center justify-center p-4 backdrop-blur-md">
             <div className="bg-card-dark border border-border-dark rounded-[40px] w-full max-w-2xl overflow-hidden shadow-3xl animate-in zoom-in duration-300">
               <div className="p-10 border-b border-border-dark flex justify-between items-center bg-white/5">
                 <div className="flex items-center gap-4">
@@ -272,50 +272,106 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
                 <div className="grid grid-cols-2 gap-6">
                   <div className="space-y-2">
                     <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Nombre Completo *</label>
-                    <input required value={formData.name} onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary" placeholder="Ejem: Juan Pérez" />
+                    <input
+                      required
+                      value={formData.name || ''}
+                      onChange={e => setFormData({ ...formData, name: e.target.value })}
+                      className="w-full bg-[#1d2935] border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"
+                      placeholder="Ejem: Juan Pérez"
+                    />
                   </div>
                   <div className="space-y-2">
                     <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">DNI / NIE</label>
-                    <input value={formData.dni} onChange={e => setFormData(prev => ({ ...prev, dni: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold uppercase focus:ring-2 focus:ring-primary" placeholder="12345678X" />
+                    <input
+                      value={formData.dni || ''}
+                      onChange={e => setFormData({ ...formData, dni: e.target.value })}
+                      className="w-full bg-[#1d2935] border-none rounded-2xl h-14 text-white px-6 font-bold uppercase focus:ring-2 focus:ring-primary"
+                      placeholder="12345678X"
+                    />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-6">
                   <div className="space-y-2">
                     <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Correo Electrónico *</label>
-                    <input required type="email" value={formData.email} onChange={e => setFormData(prev => ({ ...prev, email: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary" placeholder="juan.perez@ayto-benalmadena.es" />
+                    <input
+                      required
+                      type="email"
+                      value={formData.email || ''}
+                      onChange={e => setFormData({ ...formData, email: e.target.value })}
+                      className="w-full bg-[#1d2935] border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"
+                      placeholder="juan.perez@ayto-benalmadena.es"
+                    />
                   </div>
                   <div className="space-y-2">
                     <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Teléfono Móvil</label>
-                    <input value={formData.phoneNumber} onChange={e => setFormData(prev => ({ ...prev, phoneNumber: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary" placeholder="600 00 00 00" />
+                    <input
+                      value={formData.phoneNumber || ''}
+                      onChange={e => setFormData({ ...formData, phoneNumber: e.target.value })}
+                      className="w-full bg-[#1d2935] border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"
+                      placeholder="600 00 00 00"
+                    />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-6">
                   <div className="space-y-2">
                     <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Indicativo Radio *</label>
-                    <input required value={formData.indicative} onChange={e => setFormData(prev => ({ ...prev, indicative: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-mono font-bold uppercase focus:ring-2 focus:ring-primary" placeholder="LIMA-1" />
+                    <input
+                      required
+                      value={formData.indicative || ''}
+                      onChange={e => setFormData({ ...formData, indicative: e.target.value.toUpperCase() })}
+                      className="w-full bg-[#1d2935] border-none rounded-2xl h-14 text-white px-6 font-mono font-bold uppercase focus:ring-2 focus:ring-primary"
+                      placeholder="LIMA-1"
+                    />
                   </div>
                   <div className="space-y-2">
                     <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Rol de Acceso</label>
-                    <select value={formData.role} onChange={e => setFormData(prev => ({ ...prev, role: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary">
-                      {roles.map(r => <option key={r} value={r}>{r}</option>)}
+                    <select
+                      value={formData.role || 'Observador'}
+                      onChange={e => setFormData({ ...formData, role: e.target.value })}
+                      className="w-full bg-[#1d2935] border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary select-none cursor-pointer"
+                    >
+                      {roles.map(r => <option key={r} value={r} className="bg-[#121a22]">{r}</option>)}
                     </select>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-6">
-                  <div className="space-y-2"><label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Cuerpo</label><select value={formData.department} onChange={e => setFormData(prev => ({ ...prev, department: e.target.value as Department }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"><option value={Department.POLICE}>POLICÍA LOCAL</option><option value={Department.FIRE}>BOMBEROS</option><option value={Department.CIVIL_PROTECTION}>PROTECCIÓN CIVIL</option></select></div>
-                  <div className="space-y-2"><label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Turno</label><select value={formData.shift} onChange={e => setFormData(prev => ({ ...prev, shift: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"><option>Mañana</option><option>Tarde</option><option>Noche</option><option>Refuerzo</option></select></div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Cuerpo</label>
+                    <select
+                      value={formData.department || Department.POLICE}
+                      onChange={e => setFormData({ ...formData, department: e.target.value as Department })}
+                      className="w-full bg-[#1d2935] border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary select-none cursor-pointer"
+                    >
+                      <option value={Department.POLICE} className="bg-[#121a22]">POLICÍA LOCAL</option>
+                      <option value={Department.FIRE} className="bg-[#121a22]">BOMBEROS</option>
+                      <option value={Department.CIVIL_PROTECTION} className="bg-[#121a22]">PROTECCIÓN CIVIL</option>
+                    </select>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Turno</label>
+                    <select
+                      value={formData.shift || 'Mañana'}
+                      onChange={e => setFormData({ ...formData, shift: e.target.value })}
+                      className="w-full bg-[#1d2935] border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary select-none cursor-pointer"
+                    >
+                      <option className="bg-[#121a22]">Mañana</option>
+                      <option className="bg-[#121a22]">Tarde</option>
+                      <option className="bg-[#121a22]">Noche</option>
+                      <option className="bg-[#121a22]">Refuerzo</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div className="space-y-2">
                   <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Contraseña de Acceso</label>
                   <input
                     type="text"
-                    value={formData.password}
-                    onChange={e => setFormData(prev => ({ ...prev, password: e.target.value }))}
-                    className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"
+                    value={formData.password || ''}
+                    onChange={e => setFormData({ ...formData, password: e.target.value })}
+                    className="w-full bg-[#1d2935] border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"
                     placeholder={editingPerson ? "Dejar en blanco para mantener actual" : "Establecer clave de acceso..."}
                   />
                 </div>
