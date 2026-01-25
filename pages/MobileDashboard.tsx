@@ -156,13 +156,24 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
       return;
     }
     const { data: incident } = await supabase.from('incidents').select('*').limit(1).single();
-    await supabase.functions.invoke('push-notifier-final-v5', {
+    const { data, error } = await supabase.functions.invoke('push-notifier-final-v6', {
       body: {
         incident: incident || { id: 'FIX-01', type: 'RE-VERIFICACIÓN', location: 'TERMINAL' },
         personnelIds: [currentUser.id]
       }
     });
-    setShowDiagnosticModal(true);
+
+    if (error) {
+      setStatusMessage('Error en el Servidor: ' + error.message);
+    } else {
+      const resultString = JSON.stringify(data);
+      console.log('Push Result:', data);
+      if (resultString.includes('"success":true')) {
+        setShowDiagnosticModal(true);
+      } else {
+        setStatusMessage('El servidor no encontró tu móvil: ' + resultString);
+      }
+    }
   };
 
   useEffect(() => {
@@ -404,6 +415,11 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
               {pushStatus === 'ACTIVE' ? `🛰️ OK | ${debugEndpoint}` : 'SIN SEÑAL'}
             </span>
           </div>
+          {pushStatus === 'ACTIVE' && (
+            <div className="bg-white/5 px-3 py-2 rounded-xl border border-white/5 text-[8px] font-mono text-[#92adc9]">
+              ID: {currentUser.id.split('-')[0]}
+            </div>
+          )}
           {assignedIncident && (
             <button onClick={openNav} className="bg-green-600 size-10 rounded-xl flex items-center justify-center shadow-xl">
               <span className="material-symbols-outlined text-white">near_me</span>
