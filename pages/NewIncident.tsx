@@ -27,38 +27,27 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
     if (searchVal.length < 3) return;
     setIsSearching(true);
     try {
-      // Bounding box for Benalmádena [minLat, minLon, maxLat, maxLon]
-      const viewbox = "-4.60,36.56,-4.48,36.65";
-      const query = encodeURIComponent(`${searchVal}, Benalmádena`);
-      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}&viewbox=${viewbox}&bounded=1&limit=1`);
+      const queryText = searchVal.toLowerCase().includes('benalmádena') ? searchVal : `${searchVal}, Benalmádena`;
+      const query = encodeURIComponent(queryText);
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}&limit=5`);
       const data = await response.json();
 
       if (data && data.length > 0) {
-        const newCoords: [number, number] = [parseFloat(data[0].lat), parseFloat(data[0].lon)];
+        // Prefer results that strictly contain Benalmádena in the display name
+        const bestMatch = data.find((d: any) => d.display_name.toLowerCase().includes('benalmádena')) || data[0];
+        const newCoords: [number, number] = [parseFloat(bestMatch.lat), parseFloat(bestMatch.lon)];
         setCoords(newCoords);
-        if (!explicitAddress) {
-          const betterName = data[0].display_name.split(',')[0];
-          setAddress(betterName);
-        }
+
+        const parts = bestMatch.display_name.split(',');
+        const cleanName = parts[0].trim() + (parts[1] && !isNaN(parseInt(parts[1])) ? `, ${parts[1].trim()}` : '');
+        if (!explicitAddress) setAddress(cleanName);
+
         if (mapRef.current && markerRef.current) {
           markerRef.current.setLatLng(newCoords);
           mapRef.current.flyTo(newCoords, 18);
         }
       } else {
-        // Fallback: search without bounding box but still Málaga/Spain context
-        const queryFallback = encodeURIComponent(`${searchVal}, Benalmádena, Málaga`);
-        const respFb = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${queryFallback}&limit=1`);
-        const dataFb = await respFb.json();
-        if (dataFb && dataFb.length > 0) {
-          const newCoords: [number, number] = [parseFloat(dataFb[0].lat), parseFloat(dataFb[0].lon)];
-          setCoords(newCoords);
-          if (mapRef.current && markerRef.current) {
-            markerRef.current.setLatLng(newCoords);
-            mapRef.current.flyTo(newCoords, 18);
-          }
-        } else {
-          alert("Dirección no encontrada en el callejero. Intente ser más específico o marque el punto en el mapa.");
-        }
+        alert("No se ha podido localizar la dirección exacta. Por favor, pruebe a marcar el punto directamente en el mapa satélite.");
       }
     } catch (error) {
       console.error(error);
