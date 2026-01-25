@@ -11,8 +11,7 @@ interface NewIncidentProps {
 }
 
 const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessage }) => {
-  const [selectedType, setSelectedType] = useState<IncidentType | string>('');
-  const [customTypeName, setCustomTypeName] = useState('');
+  const [selectedType, setSelectedType] = useState<string>('');
   const [selectedPriority, setSelectedPriority] = useState<Priority>(Priority.P1);
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
@@ -64,25 +63,6 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
     }
   }, []);
 
-  const handleTypeSelection = (type: IncidentType) => {
-    if (type === IncidentType.OTROS) {
-      const custom = prompt("¿DE QUÉ INCIDENTE SE TRATA? (Escriba el tipo)");
-      if (custom && custom.trim() !== "") {
-        const upperCustom = custom.trim().toUpperCase();
-        setCustomTypeName(upperCustom);
-        setSelectedType(upperCustom);
-      } else if (customTypeName) {
-        // Si ya había uno personalizado y cancela, mantenemos el que estaba
-        setSelectedType(customTypeName);
-      } else {
-        setSelectedType(IncidentType.OTROS);
-      }
-    } else {
-      setSelectedType(type);
-      // No reseteamos customTypeName por si el usuario quiere volver a él, 
-      // pero el tipo seleccionado pasa a ser el predeterminado pulsado.
-    }
-  };
 
   const handleCreate = async () => {
     if (!selectedType) {
@@ -134,13 +114,6 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
     setCurrentView('DASHBOARD');
   };
 
-  const incidentTypesByCategory = {
-    "POLICÍA": [IncidentType.ROBO, IncidentType.AGRESION, IncidentType.ALTERCADO, IncidentType.V_GENERO],
-    "SANITARIO": [IncidentType.INFARTO, IncidentType.ACCIDENTE, IncidentType.CAIDA, IncidentType.INCONSCIENTE],
-    "BOMBEROS": [IncidentType.INC_VIVIENDA, IncidentType.INC_FORESTAL, IncidentType.RESCATE, IncidentType.APERTURA],
-    "TRÁFICO": [IncidentType.COLISION, IncidentType.ATROPELLO],
-    "ADMINISTRACIÓN": [IncidentType.OTROS]
-  };
 
   return (
     <div className="flex h-full bg-background-dark p-6 overflow-y-auto custom-scrollbar">
@@ -155,28 +128,21 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
 
           <div className="bg-card-dark p-8 rounded-[40px] border border-border-dark space-y-8 shadow-2xl border-t-primary/20 relative overflow-hidden">
             <div className="space-y-6">
-              {Object.entries(incidentTypesByCategory).map(([cat, types]) => (
-                <div key={cat} className="space-y-3">
-                  <h3 className="text-[10px] font-black text-primary uppercase tracking-[0.2em] ml-1 opacity-70">{cat}</h3>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                    {types.map(t => {
-                      const isOthers = t === IncidentType.OTROS;
-                      const isSelected = selectedType === t || (isOthers && customTypeName !== '' && selectedType === customTypeName);
-                      const displayLabel = (isOthers && customTypeName !== '') ? customTypeName : t;
-
-                      return (
-                        <button
-                          key={t}
-                          onClick={() => handleTypeSelection(t)}
-                          className={`py-3 px-2 rounded-xl text-[9px] font-black border-2 transition-all leading-tight min-h-[54px] flex items-center justify-center text-center uppercase ${isSelected ? 'bg-primary border-primary text-white shadow-[0_0_20px_rgba(19,127,236,0.3)] scale-105 z-10' : 'bg-transparent border-border-dark text-[#92adc9] hover:border-white/20'}`}
-                        >
-                          <span className="line-clamp-2">{displayLabel}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
+              <h3 className="text-[10px] font-black text-primary uppercase tracking-[0.2em] ml-1 opacity-70">Origen de Activación</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {Object.values(IncidentType).map(t => {
+                  const isSelected = selectedType === t;
+                  return (
+                    <button
+                      key={t}
+                      onClick={() => setSelectedType(t)}
+                      className={`py-4 px-4 rounded-2xl text-[11px] font-black border-2 transition-all leading-tight min-h-[64px] flex items-center justify-center text-center uppercase ${isSelected ? 'bg-primary border-primary text-white shadow-[0_0_20px_rgba(19,127,236,0.3)] scale-105 z-10' : 'bg-transparent border-border-dark text-[#92adc9] hover:border-white/20'}`}
+                    >
+                      {t}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="space-y-5 pt-6 border-t border-border-dark">

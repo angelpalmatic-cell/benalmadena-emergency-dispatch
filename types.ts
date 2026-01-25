@@ -7,21 +7,11 @@ export enum Priority {
 }
 
 export enum IncidentType {
-  ROBO = 'ROBO',
-  AGRESION = 'AGRESIÓN',
-  ALTERCADO = 'ALTERCADO',
-  V_GENERO = 'V. GÉNERO',
-  INFARTO = 'INFARTO',
-  ACCIDENTE = 'ACCIDENTE MÉDICO',
-  CAIDA = 'CAÍDA',
-  INCONSCIENTE = 'INCONSCIENTE',
-  INC_VIVIENDA = 'INCENDIO VIVIENDA',
-  INC_FORESTAL = 'INCENDIO FORESTAL',
-  RESCATE = 'RESCATE',
-  APERTURA = 'APERTURA PUERTA',
-  COLISION = 'COLISIÓN',
-  ATROPELLO = 'ATROPELLO',
-  OTROS = 'OTROS'
+  BOMBEROS = 'Activación por Bomberos',
+  POLICIA = 'Activación por Policía Local',
+  SALUD061 = 'Activación del 061',
+  EMER112 = 'Activación del 112',
+  PROPIA = 'Activación Propia'
 }
 
 export enum Department {
