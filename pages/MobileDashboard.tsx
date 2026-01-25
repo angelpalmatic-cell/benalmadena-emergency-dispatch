@@ -159,25 +159,18 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
       setStatusMessage('SISTEMA NO ACTIVADO. Pulsa "Habilitar Sistema" primero.');
       return;
     }
-    const { data: incident } = await supabase.from('incidents').select('*').limit(1).single();
 
-    const { data, error } = await supabase.functions.invoke('push-v13-final', {
-      body: {
-        incident: incident || { id: 'FIX-01', type: 'RE-VERIFICACIÓN', location: 'TERMINAL' },
-        personnelIds: [currentUser.id]
-      }
-    });
+    try {
+      // NUCLEAR BRIDGE: Actualizamos la DB para que el servidor dispare el aviso desde dentro
+      const { error } = await supabase
+        .from('staff')
+        .update({ last_push_test: new Date().toISOString() })
+        .eq('id', currentUser.id);
 
-    if (error) {
-      setStatusMessage('ERROR DE RED: ' + error.message);
-    } else {
-      if (data.ok && data.results && data.results[0].success) {
-        setShowDiagnosticModal(true);
-      } else {
-        console.log('MobileDashboard: Failed to push', data);
-        const detail = data.results ? data.results[0].error : (data.error || 'No registrado');
-        setStatusMessage('FALLO DE SERVIDOR: ' + detail + '. Pulsa HABILITAR otra vez.');
-      }
+      if (error) throw error;
+      setShowDiagnosticModal(true);
+    } catch (e: any) {
+      setStatusMessage('FALLO DE PUENTE DB: ' + e.message);
     }
   };
 

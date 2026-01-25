@@ -170,7 +170,7 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
 
       // --- TRIGGER BACKGROUND PUSH (v4 Final Fix) ---
       console.log('Dashboard: Triggering v4 push for', personId);
-      supabase.functions.invoke('push-v13-final', {
+      supabase.functions.invoke('push-v14-master', {
         body: {
           incident: incident,
           personnelIds: [personId]
