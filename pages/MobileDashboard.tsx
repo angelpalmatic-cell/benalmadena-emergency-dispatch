@@ -136,14 +136,13 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
       });
       console.log('Incident Coords:', assignedIncident.coords);
       if (assignedIncident.coords && assignedIncident.coords.length === 2) {
-        markerRef.current = L.marker(assignedIncident.coords, { icon, interactive: true })
+        markerRef.current = L.marker(assignedIncident.coords, { icon, interactive: true, riseOnHover: true })
           .on('click', (e) => {
-            console.log('SW: Marker clicked');
-            L.DomEvent.stopPropagation(e);
+            console.log('MobileDashboard: Marker clicked');
             setShowDetails(true);
           })
           .addTo(mapRef.current);
-        mapRef.current.flyTo(assignedIncident.coords, 17);
+        mapRef.current.flyTo(assignedIncident.coords, 18);
       }
     }
   }, [assignedIncident]);
@@ -317,7 +316,19 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
               {(myStatus === 'BUSY' || myStatus === 'AVAILABLE') && <button onClick={() => updateStatus('EN_CAMINO')} className="h-16 bg-blue-600 rounded-2xl text-[11px] font-black uppercase text-white shadow-xl border-b-4 border-black/30">Salida</button>}
               {myStatus === 'EN_CAMINO' && <button onClick={() => updateStatus('EN_LUGAR')} className="h-16 bg-orange-600 rounded-2xl text-[11px] font-black uppercase text-white shadow-xl border-b-4 border-black/30">Llegada</button>}
               {myStatus === 'EN_LUGAR' && <button onClick={() => setShowFeedbackModal(true)} className="h-16 bg-green-600 rounded-2xl text-[11px] font-black uppercase text-white shadow-xl border-b-4 border-black/30">Finalizar</button>}
-              {assignedIncident && <button onClick={() => setShowDetails(true)} className="h-16 bg-white/10 rounded-2xl text-[11px] font-black uppercase text-white border border-white/5">Ver Detalles</button>}
+              {assignedIncident && (
+                <button
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setShowDetails(true);
+                  }}
+                  className="h-16 bg-blue-500 rounded-2xl text-[11px] font-black uppercase text-white shadow-xl border-b-4 border-black/30 flex items-center justify-center gap-2"
+                >
+                  <span className="material-symbols-outlined text-sm">info</span>
+                  Ver Detalles
+                </button>
+              )}
             </div>
           </div>
         )}
