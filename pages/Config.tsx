@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 
 const Config: React.FC = () => {
-  const [activeTab, setActiveTab] = useState('API WhatsApp');
+  const [activeTab, setActiveTab] = useState('Ajustes Generales');
   const [whatsappConfig, setWhatsappConfig] = useState({
     enabled: false,
     provider: 'callmebot',
@@ -53,7 +53,7 @@ const Config: React.FC = () => {
               { icon: 'settings', label: 'Ajustes Generales' },
               { icon: 'event_note', label: 'Evento Especial' },
               { icon: 'map', label: 'Geofencing' },
-              { icon: 'chat_bubble', label: 'API WhatsApp' }
+              { icon: 'map', label: 'Geofencing' }
             ].map(m => (
               <button
                 key={m.label}
@@ -98,67 +98,6 @@ const Config: React.FC = () => {
             </button>
           </div>
 
-          {activeTab === 'API WhatsApp' && (
-            <section className="bg-card-dark rounded-2xl border border-border-dark p-6 space-y-6 shadow-sm border-t-primary/20">
-              <div className="flex items-center gap-3 border-b border-border-dark pb-4">
-                <span className="material-symbols-outlined text-primary text-2xl active-icon">chat_bubble</span>
-                <h2 className="text-white text-xl font-bold">Configuración de WhatsApp (Gratis)</h2>
-              </div>
-
-              <div className="bg-blue-600/10 border border-blue-500/20 p-4 rounded-xl flex gap-4">
-                <span className="material-symbols-outlined text-blue-400">info</span>
-                <div className="text-xs text-blue-200">
-                  <p className="font-bold mb-1">¿Cómo usar CallMeBot gratis?</p>
-                  <ol className="list-decimal ml-4 space-y-1">
-                    <li>Añade el número <b>+34 621 02 73 64</b> a tus contactos.</li>
-                    <li>Envía el mensaje: <b>I allow callmebot to send me messages</b></li>
-                    <li>Recibirás un mensaje con tu <b>apikey</b>.</li>
-                    <li>Introduce esa apikey aquí para recibir avisos automáticos.</li>
-                  </ol>
-                </div>
-              </div>
-
-              <div className="flex flex-col md:flex-row items-center justify-between gap-6 pt-4">
-                <div className="space-y-1">
-                  <p className="text-white font-bold">Habilitar Notificaciones Automáticas</p>
-                  <p className="text-[#92adc9] text-xs max-w-md">Envía un mensaje de WhatsApp a los efectivos cuando se les asigne una incidencia.</p>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="sr-only peer"
-                    checked={whatsappConfig.enabled}
-                    onChange={e => setWhatsappConfig({ ...whatsappConfig, enabled: e.target.checked })}
-                  />
-                  <div className="w-14 h-7 bg-border-dark peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-primary"></div>
-                </label>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-[10px] font-bold text-[#92adc9] uppercase">Proveedor</label>
-                  <select
-                    value={whatsappConfig.provider}
-                    onChange={e => setWhatsappConfig({ ...whatsappConfig, provider: e.target.value })}
-                    className="w-full bg-border-dark/50 border-border-dark rounded-lg text-sm text-white px-4 py-2"
-                  >
-                    <option value="callmebot">CallMeBot (Gratis)</option>
-                    <option value="evolution">Evolution API (Auto-alojado)</option>
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-bold text-[#92adc9] uppercase">API Key / Token</label>
-                  <input
-                    type="password"
-                    value={whatsappConfig.apikey}
-                    onChange={e => setWhatsappConfig({ ...whatsappConfig, apikey: e.target.value })}
-                    className="w-full bg-border-dark/50 border-border-dark rounded-lg text-sm text-white px-4 py-2"
-                    placeholder="Tu API Key de CallMeBot"
-                  />
-                </div>
-              </div>
-            </section>
-          )}
 
           {activeTab === 'Evento Especial' && (
             <section className="bg-card-dark rounded-2xl border border-border-dark p-6 space-y-6 shadow-sm">

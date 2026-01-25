@@ -168,20 +168,6 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
         timeline: newTimeline
       }).eq('id', selectedIncidentId);
 
-      // --- WhatsApp Notification ---
-      if (person.phoneNumber) {
-        console.log(`Enviando notificación WhatsApp a ${person.phoneNumber}...`);
-        const message = `🚨 AVISO EMERGENCIA [${incident.id}]\n\nTipo: ${incident.type}\nUbicación: ${incident.location}\nPrioridad: ${incident.priority}\n\nDescripción: ${incident.description}\n\nPor favor, diríjase al lugar.`;
-
-        supabase.functions.invoke('whatsapp-notifier', {
-          body: { phone: person.phoneNumber, message: message }
-        }).then(({ data, error }) => {
-          if (error) console.error('Error al enviar WhatsApp:', error);
-          else console.log('Notificación WhatsApp enviada:', data);
-        });
-      }
-      // ----------------------------
-
       // Refresh local state immediately for responsiveness
       fetchIncidents();
       fetchStaff();
