@@ -25,6 +25,18 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   const markerRef = useRef<L.Marker | null>(null);
   const lastAlertedId = useRef<string | null>(null);
   const [needsPermission, setNeedsPermission] = useState(false);
+  const [pushStatus, setPushStatus] = useState<'IDLE' | 'REGISTERING' | 'ACTIVE' | 'ERROR'>('IDLE');
+
+  useEffect(() => {
+    // Check initial status
+    if (Notification.permission === 'granted') {
+      window.navigator.serviceWorker.ready.then(reg => {
+        reg.pushManager.getSubscription().then(sub => {
+          if (sub) setPushStatus('ACTIVE');
+        });
+      });
+    }
+  }, []);
 
   const VAPID_PUBLIC_KEY = 'BBXfMGAp5SnTcjbU458XYjYSiV0JsxgckNa1fDTLQmTICHz7coYIKZhFfZJgc1wnTfxnK9L0awMUoSi3a8D41Fg';
 
@@ -62,18 +74,37 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
           });
 
           // Store in DB
+          setPushStatus('REGISTERING');
           await supabase.from('push_subscriptions').upsert({
             user_id: currentUser.id,
             subscription: subscription.toJSON()
           }, { onConflict: 'user_id' });
 
+          setPushStatus('ACTIVE');
           console.log('MobileDashboard: Push Registered Successfully');
+          alert('SISTEMA CONECTADO: Ahora recibirás alertas con la pantalla apagada.');
         } catch (e) {
+          setPushStatus('ERROR');
           console.error('MobileDashboard: Push Registration Failed', e);
         }
       }
     }
     setNeedsPermission(false);
+  };
+
+  const testPush = async () => {
+    if (pushStatus !== 'ACTIVE') {
+      alert('Primero debes habilitar el sistema.');
+      return;
+    }
+    const { data: incident } = await supabase.from('incidents').select('*').limit(1).single();
+    await supabase.functions.invoke('push-notifier-final-v2', {
+      body: {
+        incident: incident || { type: 'TEST', location: 'PRUEBA' },
+        personnelIds: [currentUser.id]
+      }
+    });
+    alert('Se ha enviado una señal de despertar a tu móvil. Bloquea la pantalla ahora para probar.');
   };
 
   useEffect(() => {
@@ -306,6 +337,13 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
           </div>
         </div>
         <div className="flex gap-2">
+          <div className={`px-3 py-2 rounded-xl border flex items-center gap-2 ${pushStatus === 'ACTIVE' ? 'bg-green-500/10 border-green-500/30 text-green-500' : 'bg-red-500/10 border-red-500/30 text-red-500'}`}>
+            <span className="relative flex h-2 w-2">
+              <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${pushStatus === 'ACTIVE' ? 'bg-green-400' : 'bg-red-400'}`}></span>
+              <span className={`relative inline-flex rounded-full h-2 w-2 ${pushStatus === 'ACTIVE' ? 'bg-green-500' : 'bg-red-500'}`}></span>
+            </span>
+            <span className="text-[9px] font-black uppercase tracking-tighter">{pushStatus === 'ACTIVE' ? '🛰️ SATÉLITE OK' : 'NO CONECTADO'}</span>
+          </div>
           {assignedIncident && (
             <button onClick={openNav} className="bg-green-600 size-10 rounded-xl flex items-center justify-center shadow-xl">
               <span className="material-symbols-outlined text-white">near_me</span>
@@ -328,11 +366,13 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
         ) : !assignedIncident ? (
           <div className="space-y-4">
             <div className="flex justify-between items-center bg-white/5 p-4 rounded-2xl border border-white/5">
-              <p className="text-[10px] font-black text-[#92adc9] uppercase">Estado Actual</p>
-              <div className="flex gap-2">
-                <button onClick={() => updateStatus('AVAILABLE')} className={`px-4 py-2 rounded-xl text-[9px] font-black uppercase border-2 transition-all ${myStatus === 'AVAILABLE' ? 'bg-green-500 border-white text-white' : 'bg-transparent border-white/10 text-white/40'}`}>Disponible</button>
-                <button onClick={() => updateStatus('BREAK')} className={`px-4 py-2 rounded-xl text-[9px] font-black uppercase border-2 transition-all ${myStatus === 'BREAK' ? 'bg-orange-500 border-white text-white' : 'bg-transparent border-white/10 text-white/40'}`}>Pausa</button>
-              </div>
+              <p className="text-[10px] font-black text-[#92adc9] uppercase">Terminal de Datos</p>
+              <button
+                onClick={testPush}
+                className="px-4 py-2 bg-white/5 rounded-xl text-[9px] font-black text-white hover:bg-white/10 border border-white/10"
+              >
+                PROBAR SIRENA (BLOQUEO)
+              </button>
             </div>
             <button onClick={() => updateStatus('OFF')} className="w-full py-4 text-red-500 text-[10px] font-black uppercase tracking-widest border border-red-500/20 rounded-2xl">Finalizar Turno</button>
           </div>
