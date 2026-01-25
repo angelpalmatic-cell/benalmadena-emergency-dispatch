@@ -152,27 +152,37 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
 
   const testPush = async () => {
     if (pushStatus !== 'ACTIVE') {
-      setStatusMessage('Sistema no activado. Pulsa el botón "Habilitar Sistema" para recibir las llaves satelitales.');
+      setStatusMessage('SISTEMA NO ACTIVADO. Pulsa "Habilitar Sistema" primero.');
       return;
     }
     const { data: incident } = await supabase.from('incidents').select('*').limit(1).single();
-    const { data, error } = await supabase.functions.invoke('push-notifier-final-v6', {
+    const { data, error } = await supabase.functions.invoke('push-notifier-v7-final', {
       body: {
-        incident: incident || { id: 'FIX-01', type: 'RE-VERIFICACIÓN', location: 'TERMINAL' },
+        incident: incident || { id: 'DIAG-01', type: 'DIAGNÓSTICO', location: 'TERMINAL' },
         personnelIds: [currentUser.id]
       }
     });
 
     if (error) {
-      setStatusMessage('Error en el Servidor: ' + error.message);
+      setStatusMessage('ERROR DE SERVIDOR: ' + error.message);
     } else {
-      const resultString = JSON.stringify(data);
-      console.log('Push Result:', data);
-      if (resultString.includes('"success":true')) {
+      if (data.ok && data.results && data.results[0].success) {
         setShowDiagnosticModal(true);
       } else {
-        setStatusMessage('El servidor no encontró tu móvil: ' + resultString);
+        console.log('MobileDashboard: Failed to push', data);
+        const detail = data.results ? data.results[0].error : (data.msg || 'No registrado');
+        setStatusMessage('FALLO DE SATÉLITE: ' + detail + '. Prueba a pulsar Habilitar de nuevo.');
       }
+    }
+  };
+
+  const forceReset = async () => {
+    if (confirm('¿Desea realizar un RESET TÉCNICO? Se borrará la caché y se reinstalará el motor de avisos.')) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (let reg of regs) await reg.unregister();
+      const names = await caches.keys();
+      for (let name of names) await caches.delete(name);
+      window.location.reload();
     }
   };
 
@@ -443,12 +453,10 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
           <div className="space-y-4">
             <div className="flex justify-between items-center bg-white/5 p-4 rounded-2xl border border-white/5">
               <p className="text-[10px] font-black text-[#92adc9] uppercase">Terminal de Datos</p>
-              <button
-                onClick={testPush}
-                className="px-4 py-2 bg-white/5 rounded-xl text-[9px] font-black text-white hover:bg-white/10 border border-white/10"
-              >
-                PROBAR SIRENA (BLOQUEO)
-              </button>
+              <div className="flex gap-2">
+                <button onClick={testPush} className="px-3 py-2 bg-white/5 rounded-xl text-[8px] font-black text-white border border-white/10 shrink-0">TEST SIRENA</button>
+                <button onClick={forceReset} className="px-3 py-2 bg-red-600/10 rounded-xl text-[8px] font-black text-red-500 border border-red-500/20 shrink-0">RESET</button>
+              </div>
             </div>
             <button onClick={() => updateStatus('OFF')} className="w-full py-4 text-red-500 text-[10px] font-black uppercase tracking-widest border border-red-500/20 rounded-2xl">Finalizar Turno</button>
           </div>
