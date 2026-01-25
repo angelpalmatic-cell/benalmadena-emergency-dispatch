@@ -26,6 +26,8 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   const lastAlertedId = useRef<string | null>(null);
   const [needsPermission, setNeedsPermission] = useState(false);
   const [pushStatus, setPushStatus] = useState<'IDLE' | 'REGISTERING' | 'ACTIVE' | 'ERROR'>('IDLE');
+  const [showDiagnosticModal, setShowDiagnosticModal] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   useEffect(() => {
     // Check initial status
@@ -91,7 +93,7 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
 
           setPushStatus('ACTIVE');
           console.log('MobileDashboard: Push Registered Successfully');
-          alert('SISTEMA CONECTADO: Ahora recibirás alertas con la pantalla apagada.');
+          setStatusMessage('🛰️ SISTEMA CONECTADO: Ahora recibirás alertas críticas en segundo plano.');
         } catch (e) {
           setPushStatus('ERROR');
           console.error('MobileDashboard: Push Registration Failed', e);
@@ -103,7 +105,7 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
 
   const testPush = async () => {
     if (pushStatus !== 'ACTIVE') {
-      alert('SISTEMA NO ACTIVADO. Pulsa "Habilitar Sistema" primero.');
+      setStatusMessage('Sistema no activado. Pulsa el botón "Habilitar Sistema" para recibir las llaves satelitales.');
       return;
     }
     const { data: incident } = await supabase.from('incidents').select('*').limit(1).single();
@@ -113,7 +115,7 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
         personnelIds: [currentUser.id]
       }
     });
-    alert('PRUEBA ENVIADA.\n\nPasos obligatorios:\n1. Pulsa Aceptar.\n2. BLOQUEA EL MÓVIL ahora.\n3. Si en 10 seg no suena, revisa el ahorro de batería.');
+    setShowDiagnosticModal(true);
   };
 
   useEffect(() => {
@@ -542,6 +544,40 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {showDiagnosticModal && (
+        <div className="fixed inset-0 z-[1200] bg-black/90 flex flex-col items-center justify-center p-8 text-center text-white backdrop-blur-md">
+          <span className="material-symbols-outlined text-green-500 text-7xl mb-6">satellite_alt</span>
+          <h2 className="text-3xl font-black uppercase italic mb-6">Prueba Lanzada</h2>
+          <div className="space-y-4 mb-10 text-left">
+            <div className="flex gap-4 items-start">
+              <span className="size-6 rounded-full bg-white text-black font-black text-xs flex items-center justify-center shrink-0">1</span>
+              <p className="font-bold text-sm">Pulsa el botón "Entendido y Bloquear" de abajo.</p>
+            </div>
+            <div className="flex gap-4 items-start">
+              <span className="size-6 rounded-full bg-white text-black font-black text-xs flex items-center justify-center shrink-0">2</span>
+              <p className="font-bold text-sm">Apaga la pantalla del móvil con el botón físico.</p>
+            </div>
+            <div className="flex gap-4 items-start">
+              <span className="size-6 rounded-full bg-white text-black font-black text-xs flex items-center justify-center shrink-0">3</span>
+              <p className="font-bold text-sm">Espera 10 segundos a que salte la sirena.</p>
+            </div>
+          </div>
+          <button
+            onClick={() => setShowDiagnosticModal(false)}
+            className="w-full bg-green-600 text-white py-6 rounded-3xl text-xl font-black uppercase shadow-2xl"
+          >
+            Entendido y Bloquear
+          </button>
+        </div>
+      )}
+
+      {statusMessage && (
+        <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[1300] w-[85%] bg-card-dark border border-white/10 rounded-[40px] p-8 text-center shadow-[0_0_50px_rgba(0,0,0,1)]">
+          <p className="text-white font-bold leading-relaxed mb-6 uppercase text-sm italic">{statusMessage}</p>
+          <button onClick={() => setStatusMessage(null)} className="w-full h-14 bg-primary text-white rounded-2xl font-black uppercase text-xs">Cerrar Aviso</button>
         </div>
       )}
     </div>
