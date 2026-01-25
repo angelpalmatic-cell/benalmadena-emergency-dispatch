@@ -181,7 +181,7 @@ const App: React.FC = () => {
             <span className="material-symbols-outlined text-white font-black">emergency</span>
           </div>
           <div>
-            <h1 className="text-white text-lg font-black italic uppercase tracking-tighter leading-none">C.E.S. Benalmádena</h1>
+            <h1 className="text-white text-lg font-black italic uppercase tracking-tighter leading-none">C.O.S. Benalmádena</h1>
             <p className="text-[#92adc9] text-[9px] font-black uppercase tracking-[0.2em]">Despacho Coordinado de Emergencias</p>
           </div>
         </div>

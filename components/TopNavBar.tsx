@@ -19,7 +19,7 @@ const TopNavBar: React.FC<TopNavBarProps> = ({ currentView, setCurrentView, curr
             <span className="material-symbols-outlined text-3xl font-black">shield</span>
           </div>
           <div>
-            <h2 className="text-white text-base font-black leading-tight uppercase tracking-tighter italic">C.E.S. BENALMÁDENA</h2>
+            <h2 className="text-white text-base font-black leading-tight uppercase tracking-tighter italic">C.O.S. BENALMÁDENA</h2>
             <p className="text-[#92adc9] text-[9px] font-black uppercase tracking-widest">Sala de Despacho Central</p>
           </div>
         </div>
@@ -31,15 +31,15 @@ const TopNavBar: React.FC<TopNavBarProps> = ({ currentView, setCurrentView, curr
 
       <nav className="hidden lg:flex items-center gap-8">
         {['DASHBOARD', 'NEW_INCIDENT', 'UNITS', 'HISTORY', 'STAFF'].map(view => (
-          <button 
+          <button
             key={view}
             onClick={() => setCurrentView(view as View)}
             className={`text-[10px] font-black uppercase tracking-widest transition-all ${currentView === view ? 'text-primary border-b-2 border-primary pb-1' : 'text-[#92adc9] hover:text-white'}`}
           >
-            {view === 'DASHBOARD' ? 'Mando' : 
-             view === 'NEW_INCIDENT' ? 'Nueva' : 
-             view === 'UNITS' ? 'Recursos' : 
-             view === 'HISTORY' ? 'Historial' : 'Plantilla'}
+            {view === 'DASHBOARD' ? 'Mando' :
+              view === 'NEW_INCIDENT' ? 'Nueva' :
+                view === 'UNITS' ? 'Recursos' :
+                  view === 'HISTORY' ? 'Historial' : 'Plantilla'}
           </button>
         ))}
       </nav>
@@ -52,7 +52,7 @@ const TopNavBar: React.FC<TopNavBarProps> = ({ currentView, setCurrentView, curr
           </div>
           <img src={currentUser.avatar} className="size-9 rounded-xl border-2 border-primary/40 object-cover" alt="User" />
         </div>
-        <button 
+        <button
           onClick={onLogout}
           className="size-9 flex items-center justify-center rounded-xl bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white transition-all"
           title="Cerrar Sesión"

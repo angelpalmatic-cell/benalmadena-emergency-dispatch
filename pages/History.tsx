@@ -76,7 +76,7 @@ const History: React.FC = () => {
         </head>
         <body>
           <div class="header">
-            <div class="logo">C.E.S. BENALMÁDENA</div>
+            <div class="logo">C.O.S. BENALMÁDENA</div>
             <div>ID: ${incident.id}</div>
           </div>
           
