@@ -161,24 +161,23 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
     }
     const { data: incident } = await supabase.from('incidents').select('*').limit(1).single();
 
-    try {
-      const response = await fetch('https://xstvdxkpaqirmrxopccb.supabase.co/functions/v1/push-production-final', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          incident: incident || { id: 'FIX-01', type: 'RE-VERIFICACIÓN', location: 'TERMINAL' },
-          personnelIds: [currentUser.id]
-        })
-      });
+    const { data, error } = await supabase.functions.invoke('push-v13-final', {
+      body: {
+        incident: incident || { id: 'FIX-01', type: 'RE-VERIFICACIÓN', location: 'TERMINAL' },
+        personnelIds: [currentUser.id]
+      }
+    });
 
-      const data = await response.json();
-      if (data.ok || (data.results && data.results[0].success)) {
+    if (error) {
+      setStatusMessage('ERROR DE RED: ' + error.message);
+    } else {
+      if (data.ok && data.results && data.results[0].success) {
         setShowDiagnosticModal(true);
       } else {
-        setStatusMessage('ERROR DE SERVIDOR: ' + (data.error || data.msg || 'Fallo desconocido'));
+        console.log('MobileDashboard: Failed to push', data);
+        const detail = data.results ? data.results[0].error : (data.error || 'No registrado');
+        setStatusMessage('FALLO DE SERVIDOR: ' + detail + '. Pulsa HABILITAR otra vez.');
       }
-    } catch (e: any) {
-      setStatusMessage('ERROR DE CONEXIÓN (Safari): ' + e.message);
     }
   };
 
