@@ -156,7 +156,7 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
       return;
     }
     const { data: incident } = await supabase.from('incidents').select('*').limit(1).single();
-    const { data, error } = await supabase.functions.invoke('push-notifier-master-v8', {
+    const { data, error } = await supabase.functions.invoke('push-notifier-master-v9', {
       body: {
         incident: incident || { id: 'DIAG-01', type: 'DIAGNÓSTICO', location: 'TERMINAL' },
         personnelIds: [currentUser.id]
