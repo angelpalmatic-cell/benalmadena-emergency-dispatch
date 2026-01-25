@@ -160,17 +160,20 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
       return;
     }
 
-    try {
-      // NUCLEAR BRIDGE: Actualizamos la DB para que el servidor dispare el aviso desde dentro
-      const { error } = await supabase
-        .from('staff')
-        .update({ last_push_test: new Date().toISOString() })
-        .eq('id', currentUser.id);
+    const { data, error } = await supabase.functions.invoke('push-v14-master', {
+      body: {
+        incident: { id: 'TEST-01', type: 'PRUEBA', location: 'TERMINAL MÓVIL' },
+        personnelIds: [currentUser.id]
+      }
+    });
 
-      if (error) throw error;
+    if (error) {
+      setStatusMessage('ERROR: ' + error.message);
+    } else if (data.ok && data.results && data.results[0].success) {
       setShowDiagnosticModal(true);
-    } catch (e: any) {
-      setStatusMessage('FALLO DE PUENTE DB: ' + e.message);
+    } else {
+      const detail = data.results ? data.results[0].error : (data.error || 'No registrado');
+      setStatusMessage('FALLO: ' + detail + '. Pulsa HABILITAR otra vez.');
     }
   };
 
