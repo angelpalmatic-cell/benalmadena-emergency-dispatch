@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { View, IncidentType, Priority, Incident, ChatMessage } from '../types';
 import { supabase } from '../lib/supabase';
+import { siren } from '../lib/siren';
 
 interface NewIncidentProps {
   setCurrentView: (view: View) => void;
@@ -22,25 +23,6 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
 
-  const playSiren = () => {
-    const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-    const duration = 3000;
-    const oscillator = audioCtx.createOscillator();
-    const gainNode = audioCtx.createGain();
-    oscillator.type = 'triangle';
-    oscillator.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
-    const now = audioCtx.currentTime;
-    oscillator.frequency.setValueAtTime(440, now);
-    for (let i = 0; i < duration / 1000; i += 0.5) {
-      oscillator.frequency.exponentialRampToValueAtTime(880, now + i + 0.25);
-      oscillator.frequency.exponentialRampToValueAtTime(440, now + i + 0.5);
-    }
-    gainNode.gain.setValueAtTime(0.1, now);
-    gainNode.gain.exponentialRampToValueAtTime(0.01, now + (duration / 1000));
-    oscillator.start();
-    oscillator.stop(now + (duration / 1000));
-  };
 
   const searchAddress = async () => {
     if (address.length < 4) return;
@@ -148,7 +130,7 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
       from: 'SISTEMA'
     });
 
-    playSiren();
+    siren.play(5000);
     setCurrentView('DASHBOARD');
   };
 
