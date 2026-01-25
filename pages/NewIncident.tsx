@@ -130,7 +130,7 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
       from: 'SISTEMA'
     });
 
-    siren.play(5000);
+    siren.play(4000);
     setCurrentView('DASHBOARD');
   };
 

@@ -70,7 +70,7 @@ const App: React.FC = () => {
 
         // Trigger Siren
         console.log('App: Triggering siren playback...');
-        siren.play(10000); // Play siren for 10 seconds
+        siren.play(4000); // Play siren for 4 seconds
       })
       .subscribe((status) => {
         console.log('App: Realtime subscription status:', status);

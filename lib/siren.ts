@@ -27,10 +27,17 @@ export class SirenPlayer {
 
     play(durationMs?: number) {
         console.log('SirenPlayer: Attempting to play siren...');
+
+        // If already playing, just reset the timer if duration is provided
         if (this.isPlaying) {
-            console.log('SirenPlayer: Already playing.');
+            console.log('SirenPlayer: Already playing, resetting timer...');
+            if (this.interval) clearTimeout(this.interval);
+            if (durationMs) {
+                this.interval = setTimeout(() => this.stop(), durationMs);
+            }
             return;
         }
+
         this.init();
         if (!this.ctx) {
             console.error('SirenPlayer: AudioContext not initialized.');
@@ -44,7 +51,7 @@ export class SirenPlayer {
             const osc = this.ctx!.createOscillator();
             const gain = this.ctx!.createGain();
 
-            osc.type = 'triangle'; // Triangle sounds more like a siren and is less harsh
+            osc.type = 'triangle';
             osc.frequency.setValueAtTime(440, this.ctx!.currentTime);
             gain.gain.setValueAtTime(0.2, this.ctx!.currentTime);
 
@@ -54,7 +61,7 @@ export class SirenPlayer {
 
             const lfo = this.ctx!.createOscillator();
             lfo.type = 'square';
-            lfo.frequency.value = 0.5; // Slower High-Low
+            lfo.frequency.value = 0.5;
             const lfoGain = this.ctx!.createGain();
             lfoGain.gain.value = 200;
 
@@ -68,6 +75,7 @@ export class SirenPlayer {
             (this as any)._lfo = lfo;
             (this as any)._gain = gain;
 
+            if (this.interval) clearTimeout(this.interval);
             if (durationMs) {
                 this.interval = setTimeout(() => this.stop(), durationMs);
             }
