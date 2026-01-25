@@ -168,6 +168,19 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
         timeline: newTimeline
       }).eq('id', selectedIncidentId);
 
+      // --- TRIGGER BACKGROUND PUSH ---
+      console.log('Dashboard: Triggering background push for', personId);
+      supabase.functions.invoke('push-notifier-final', {
+        body: {
+          incident: incident,
+          personnelIds: [personId]
+        }
+      }).then(({ data, error }) => {
+        if (error) console.error('Dashboard: Push Notification failed', error);
+        else console.log('Dashboard: Push Notification sent', data);
+      });
+      // -------------------------------
+
       // Refresh local state immediately for responsiveness
       fetchIncidents();
       fetchStaff();

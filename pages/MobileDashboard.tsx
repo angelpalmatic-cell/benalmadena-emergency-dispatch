@@ -26,6 +26,19 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   const lastAlertedId = useRef<string | null>(null);
   const [needsPermission, setNeedsPermission] = useState(false);
 
+  const VAPID_PUBLIC_KEY = 'BBXfMGAp5SnTcjbU458XYjYSiV0JsxgckNa1fDTLQmTICHz7coYIKZhFfZJgc1wnTfxnK9L0awMUoSi3a8D41Fg';
+
+  const urlBase64ToUint8Array = (base64String: string) => {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  };
+
   useEffect(() => {
     // Check if we need to request permissions
     if ('Notification' in window && Notification.permission === 'default') {
@@ -36,9 +49,29 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   const requestPermissions = async () => {
     // 1. Audio unlock
     await siren.resume();
-    // 2. Notification request
-    if ('Notification' in window) {
-      await Notification.requestPermission();
+
+    // 2. Notification & Push request
+    if ('serviceWorker' in navigator && 'PushManager' in window) {
+      const permission = await Notification.requestPermission();
+      if (permission === 'granted') {
+        const registration = await navigator.serviceWorker.ready;
+        try {
+          const subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+          });
+
+          // Store in DB
+          await supabase.from('push_subscriptions').upsert({
+            user_id: currentUser.id,
+            subscription: subscription.toJSON()
+          }, { onConflict: 'user_id' });
+
+          console.log('MobileDashboard: Push Registered Successfully');
+        } catch (e) {
+          console.error('MobileDashboard: Push Registration Failed', e);
+        }
+      }
     }
     setNeedsPermission(false);
   };
