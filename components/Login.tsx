@@ -75,7 +75,10 @@ const Login: React.FC<any> = () => {
             <span className="text-[10px] font-black text-white uppercase italic">PWA Android</span>
           </button>
           <button
-            onClick={() => alert('Para instalar en iOS (iPhone):\n1. Pulsa el botón "Compartir" (el cuadrado con flecha abajo).\n2. Desliza hacia abajo y pulsa "Añadir a pantalla de inicio".')}
+            onClick={() => {
+              const msg = `PASOS CRÍTICOS PARA IPHONE:\n\n1. Abre esta web en SAFARI (obligatorio).\n2. Pulsa "Compartir" (cuadrado con flecha).\n3. Pulsa "Añadir a pantalla de inicio".\n4. Abre la App desde el icono nuevo.\n5. Al entrar, acepta las notificaciones.`;
+              alert(msg);
+            }}
             className="bg-white/5 border border-white/10 p-4 rounded-3xl flex flex-col items-center gap-2 hover:bg-white/10 transition-all"
           >
             <span className="material-symbols-outlined text-white">apple</span>
@@ -84,7 +87,7 @@ const Login: React.FC<any> = () => {
         </div>
 
         <div className="text-center mt-8">
-          <p className="text-[10px] text-[#92adc9] font-mono">C.E.S. Benalmádena v2.0</p>
+          <p className="text-[10px] text-[#92adc9] font-mono">C.O.S. Benalmádena v2.0</p>
         </div>
       </div>
     </div>
