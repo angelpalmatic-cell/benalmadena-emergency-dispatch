@@ -54,7 +54,13 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
   const fetchStaff = async () => {
     const { data, error } = await supabase.from('staff').select('*').order('name');
     if (error) console.error('Error fetching staff:', error);
-    if (data) setStaffList(data as Personnel[]);
+    if (data) {
+      const mapped = data.map((p: any) => ({
+        ...p,
+        phoneNumber: p.phone_number
+      }));
+      setStaffList(mapped as Personnel[]);
+    }
   };
 
   const filteredStaff = useMemo(() => {
