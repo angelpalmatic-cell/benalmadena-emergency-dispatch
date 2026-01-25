@@ -29,8 +29,11 @@ const App: React.FC = () => {
 
   // Notification permission & Global Realtime listener for NEW INCIDENTS
   useEffect(() => {
+    console.log('App: Setting up global incident listener...');
+
     // Initialize siren on first interaction to unlock audio
     const initAudio = () => {
+      console.log('App: First interaction detected, initializing audio...');
       siren.init();
       document.removeEventListener('click', initAudio);
       document.removeEventListener('keydown', initAudio);
@@ -39,15 +42,20 @@ const App: React.FC = () => {
     document.addEventListener('keydown', initAudio);
 
     if ('Notification' in window) {
-      Notification.requestPermission();
+      console.log('App: Requesting notification permission...');
+      Notification.requestPermission().then(perm => {
+        console.log('App: Notification permission status:', perm);
+      });
     }
 
     const incidentChannel = supabase.channel('global_incidents')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'incidents' }, (payload) => {
+        console.log('App: REALTIME INCIDENT DETECTED!', payload);
         const newInc = payload.new as any;
 
         // Trigger Browser Notification
         if (Notification.permission === 'granted') {
+          console.log('App: Showing browser notification...');
           const n = new Notification('🚨 NUEVA EMERGENCIA', {
             body: `${newInc.type} en ${newInc.location}`,
             tag: 'new-incident'
@@ -56,14 +64,22 @@ const App: React.FC = () => {
             window.focus();
             setCurrentView('DASHBOARD');
           };
+        } else {
+          console.warn('App: Notification permission not granted:', Notification.permission);
         }
 
         // Trigger Siren
+        console.log('App: Triggering siren playback...');
         siren.play(10000); // Play siren for 10 seconds
       })
-      .subscribe();
+      .subscribe((status) => {
+        console.log('App: Realtime subscription status:', status);
+      });
 
-    return () => { supabase.removeChannel(incidentChannel); };
+    return () => {
+      console.log('App: Cleaning up incident listener...');
+      supabase.removeChannel(incidentChannel);
+    };
   }, []);
 
   // Chat integration with Supabase
