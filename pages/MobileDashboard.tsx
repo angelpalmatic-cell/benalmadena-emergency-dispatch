@@ -160,20 +160,29 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
       return;
     }
 
-    const { data, error } = await supabase.functions.invoke('push-v14-master', {
-      body: {
-        incident: { id: 'TEST-01', type: 'PRUEBA', location: 'TERMINAL MÓVIL' },
-        personnelIds: [currentUser.id]
-      }
-    });
+    try {
+      const response = await fetch('https://xstvdxkpaqirmrxopccb.supabase.co/functions/v1/push-v14-master', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhzdHZkeGtwYXFpcm1yeG9wY2NiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkxMDAzNzIsImV4cCI6MjA4NDY3NjM3Mn0.aZuUjIuVUpBCSQFAuh2CsswB8g_RkUvgwlavAdGbZl8'
+        },
+        body: JSON.stringify({
+          incident: { id: 'TEST-01', type: 'PRUEBA', location: 'TERMINAL MÓVIL' },
+          personnelIds: [currentUser.id]
+        })
+      });
 
-    if (error) {
-      setStatusMessage('ERROR: ' + error.message);
-    } else if (data.ok && data.results && data.results[0].success) {
-      setShowDiagnosticModal(true);
-    } else {
-      const detail = data.results ? data.results[0].error : (data.error || 'No registrado');
-      setStatusMessage('FALLO: ' + detail + '. Pulsa HABILITAR otra vez.');
+      const data = await response.json();
+
+      if (data.ok && data.results && data.results[0].success) {
+        setShowDiagnosticModal(true);
+      } else {
+        const detail = data.results ? data.results[0].error : (data.error || 'No registrado');
+        setStatusMessage('FALLO: ' + detail + '. Pulsa HABILITAR otra vez.');
+      }
+    } catch (e: any) {
+      setStatusMessage('ERROR DE RED: ' + e.message + '. Verifica tu conexión WiFi/4G.');
     }
   };
 
