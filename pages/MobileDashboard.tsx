@@ -105,7 +105,10 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   useEffect(() => {
     if (!mapRef.current) {
       mapRef.current = L.map('mobile-map', { zoomControl: false, attributionControl: false }).setView([36.595, -4.52], 15);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(mapRef.current);
+      L.tileLayer('http://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', {
+        maxZoom: 20,
+        subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+      }).addTo(mapRef.current);
     }
     if (assignedIncident && mapRef.current) {
       if (markerRef.current) markerRef.current.remove();

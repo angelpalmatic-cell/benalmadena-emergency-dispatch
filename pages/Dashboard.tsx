@@ -78,7 +78,10 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   useEffect(() => {
     if (!mapRef.current) {
       mapRef.current = L.map('map', { zoomControl: false, attributionControl: false }).setView([36.595, -4.52], 14);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(mapRef.current);
+      L.tileLayer('http://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', {
+        maxZoom: 20,
+        subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+      }).addTo(mapRef.current);
     }
 
     (Object.values(markersRef.current) as L.Marker[]).forEach(m => m.remove());

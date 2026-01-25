@@ -50,7 +50,10 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
   useEffect(() => {
     if (!mapRef.current) {
       mapRef.current = L.map('picker-map', { zoomControl: false, attributionControl: false }).setView([36.595, -4.52], 14);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(mapRef.current);
+      L.tileLayer('http://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', {
+        maxZoom: 20,
+        subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+      }).addTo(mapRef.current);
       markerRef.current = L.marker([36.595, -4.52], {
         draggable: false,
         icon: L.divIcon({
