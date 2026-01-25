@@ -52,10 +52,19 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   };
 
   useEffect(() => {
-    // Check if we need to request permissions
-    if ('Notification' in window && Notification.permission === 'default') {
-      setNeedsPermission(true);
-    }
+    // Check if we need to request permissions or if push is missing
+    const checkPush = async () => {
+      if ('Notification' in window) {
+        if (Notification.permission === 'default') {
+          setNeedsPermission(true);
+        } else {
+          const reg = await navigator.serviceWorker.ready;
+          const sub = await reg.pushManager.getSubscription();
+          if (!sub) setNeedsPermission(true);
+        }
+      }
+    };
+    checkPush();
   }, []);
 
   const requestPermissions = async () => {
