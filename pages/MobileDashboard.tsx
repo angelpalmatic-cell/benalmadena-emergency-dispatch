@@ -63,20 +63,24 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
           setShowAlert(true);
 
           // Trigger Siren
-          siren.play();
+          siren.play(7000); // 7 Seconds siren
 
           // Trigger Notification
           if (Notification.permission === 'granted') {
-            // Use Service Worker registration if available for better persistent notification on Android
+            // Use Service Worker registration if available for background wake-up
             if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
               navigator.serviceWorker.ready.then(registration => {
                 registration.showNotification('🚨 EMERGENCIAS AVISO', {
-                  body: `${myIncident.type} - Toca para abrir`,
-                  icon: '/vite.svg', // Fallback icon
-                  vibrate: [200, 100, 200, 100, 200, 100, 200],
+                  body: `${myIncident.type} en ${myIncident.location} - Toca para abrir`,
+                  icon: '/vite.svg',
+                  // 7-second vibration pattern: 1s vibrate, 0.5s pause, repeated
+                  vibrate: [1000, 500, 1000, 500, 1000, 500, 1000, 500, 1000],
                   tag: 'emergency-alert',
                   renotify: true,
-                  requireInteraction: true // Keep it on screen
+                  requireInteraction: true, // IMPORTANT: Stays on screen till user interacts
+                  actions: [
+                    { action: 'open', title: 'Ver Emergencia' }
+                  ]
                 } as any);
               });
             } else {
