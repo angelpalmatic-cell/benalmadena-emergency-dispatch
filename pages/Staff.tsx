@@ -33,7 +33,8 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
     shift: 'Mañana',
     status: 'AVAILABLE',
     username: '',
-    password: ''
+    password: '',
+    phoneNumber: ''
   });
 
   const roles = ['Administrador', 'Observador', 'Jefatura', 'Operador'];
@@ -100,7 +101,8 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
         role: formData.role,
         department: formData.department,
         shift: formData.shift,
-        username: formData.email!.split('@')[0]
+        username: formData.email!.split('@')[0],
+        phone_number: formData.phoneNumber
       }).eq('id', editingPerson.id);
 
       if (error) alert('Error al actualizar');
@@ -110,7 +112,8 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
         name: formData.name,
         role: formData.role,
         indicative: formData.indicative,
-        department: formData.department
+        department: formData.department,
+        phone_number: formData.phoneNumber
       });
 
       if (error) {
@@ -220,6 +223,7 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
 
               <div className="bg-black/30 p-4 rounded-2xl border border-white/5 space-y-2">
                 <div className="flex justify-between text-[10px] font-black uppercase text-[#92adc9]"><span>DNI:</span> <span className="text-white">{person.dni || '---'}</span></div>
+                <div className="flex justify-between text-[10px] font-black uppercase text-[#92adc9]"><span>Teléfono:</span> <span className="text-white">{person.phoneNumber || '---'}</span></div>
                 <div className="flex justify-between text-[10px] font-black uppercase text-[#92adc9]"><span>Email:</span> <span className="text-white/70 italic truncate ml-4 max-w-[150px]">{person.email || '---'}</span></div>
               </div>
 
@@ -274,6 +278,10 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
                   <div className="space-y-2">
                     <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Correo Electrónico *</label>
                     <input required type="email" value={formData.email} onChange={e => setFormData(prev => ({ ...prev, email: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary" placeholder="juan.perez@ayto-benalmadena.es" />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Teléfono Móvil</label>
+                    <input value={formData.phoneNumber} onChange={e => setFormData(prev => ({ ...prev, phoneNumber: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary" placeholder="600 00 00 00" />
                   </div>
                 </div>
 
