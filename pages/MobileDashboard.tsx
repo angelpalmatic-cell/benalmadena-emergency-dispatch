@@ -162,12 +162,9 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
     const { data: incident } = await supabase.from('incidents').select('*').limit(1).single();
 
     try {
-      const response = await fetch('https://xstvdxkpaqirmrxopccb.supabase.co/functions/v1/push-final-v12', {
+      const response = await fetch('https://xstvdxkpaqirmrxopccb.supabase.co/functions/v1/push-production-final', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${supabase.auth.getSession ? (await supabase.auth.getSession()).data.session?.access_token : ''}`
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           incident: incident || { id: 'FIX-01', type: 'RE-VERIFICACIÓN', location: 'TERMINAL' },
           personnelIds: [currentUser.id]
@@ -175,16 +172,13 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
       });
 
       const data = await response.json();
-
-      if (data.ok && data.results && data.results[0].success) {
+      if (data.ok || (data.results && data.results[0].success)) {
         setShowDiagnosticModal(true);
       } else {
-        const detail = data.results ? data.results[0].error : (data.error || 'No registrado');
-        const debugInfo = data.debug ? `\n\nDEBUG: ${data.debug}` : '';
-        setStatusMessage('FALLO DE SATÉLITE: ' + detail + debugInfo + '. Pulsa HABILITAR otra vez.');
+        setStatusMessage('ERROR DE SERVIDOR: ' + (data.error || data.msg || 'Fallo desconocido'));
       }
     } catch (e: any) {
-      setStatusMessage('ERROR DE CONEXIÓN: ' + e.message);
+      setStatusMessage('ERROR DE CONEXIÓN (Safari): ' + e.message);
     }
   };
 
