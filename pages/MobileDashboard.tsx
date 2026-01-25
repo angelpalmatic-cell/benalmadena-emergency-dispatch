@@ -29,6 +29,7 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   const [showDiagnosticModal, setShowDiagnosticModal] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [debugEndpoint, setDebugEndpoint] = useState<string>('');
+  const [isIPhone, setIsIPhone] = useState(false);
 
   useEffect(() => {
     // Check initial status
@@ -49,6 +50,7 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
     const checkStandalone = () => {
       const standalone = (window.navigator as any).standalone || window.matchMedia('(display-mode: standalone)').matches;
       setIsStandalone(standalone);
+      setIsIPhone(/iPhone|iPad|iPod/.test(navigator.userAgent));
     };
     checkStandalone();
 
@@ -461,6 +463,18 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
           </div>
         ) : !assignedIncident ? (
           <div className="space-y-4">
+            {isIPhone && myStatus !== 'OFF' && (
+              <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-2xl p-4 flex gap-3 items-start">
+                <span className="material-symbols-outlined text-yellow-500 text-2xl shrink-0">info</span>
+                <div>
+                  <p className="text-yellow-500 font-black text-[10px] uppercase mb-1">⚠️ IMPORTANTE PARA IPHONE</p>
+                  <p className="text-white text-[9px] leading-relaxed">
+                    Para recibir alertas, mantén esta app <span className="font-black">ABIERTA</span> durante tu turno.
+                    Puedes bloquear la pantalla, pero la app debe estar en primer plano.
+                  </p>
+                </div>
+              </div>
+            )}
             <div className="flex justify-between items-center bg-white/5 p-4 rounded-2xl border border-white/5">
               <p className="text-[10px] font-black text-[#92adc9] uppercase">Terminal de Datos</p>
               <div className="flex gap-2">
