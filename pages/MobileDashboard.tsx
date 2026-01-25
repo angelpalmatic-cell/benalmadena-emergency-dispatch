@@ -28,6 +28,24 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   const [pushStatus, setPushStatus] = useState<'IDLE' | 'REGISTERING' | 'ACTIVE' | 'ERROR'>('IDLE');
   const [showDiagnosticModal, setShowDiagnosticModal] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [isStandalone, setIsStandalone] = useState(false);
+
+  useEffect(() => {
+    const checkStandalone = () => {
+      const standalone = (window.navigator as any).standalone || window.matchMedia('(display-mode: standalone)').matches;
+      setIsStandalone(standalone);
+    };
+    checkStandalone();
+
+    // Check initial status
+    if (Notification.permission === 'granted') {
+      window.navigator.serviceWorker.ready.then(reg => {
+        reg.pushManager.getSubscription().then(sub => {
+          if (sub) setPushStatus('ACTIVE');
+        });
+      });
+    }
+  }, []);
 
   useEffect(() => {
     // Check initial status
@@ -73,12 +91,22 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
     // 1. Audio unlock
     await siren.resume();
 
+    if (!isStandalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
+      setStatusMessage('ERROR DE IPHONE: Debes añadir esta web a la "PANTALLA DE INICIO" para poder recibir avisos con el móvil bloqueado. Sigue los pasos de la pantalla de Login.');
+      return;
+    }
+
     // 2. Notification & Push request
     if ('serviceWorker' in navigator && 'PushManager' in window) {
-      const permission = await Notification.requestPermission();
-      if (permission === 'granted') {
-        const registration = await navigator.serviceWorker.ready;
-        try {
+      try {
+        const permission = await Notification.requestPermission();
+        if (permission === 'granted') {
+          const registration = await navigator.serviceWorker.ready;
+
+          // Unsubscribe existing to refresh
+          const existing = await registration.pushManager.getSubscription();
+          if (existing) await existing.unsubscribe();
+
           const subscription = await registration.pushManager.subscribe({
             userVisibleOnly: true,
             applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
@@ -92,13 +120,17 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
           }, { onConflict: 'user_id' });
 
           setPushStatus('ACTIVE');
-          console.log('MobileDashboard: Push Registered Successfully');
-          setStatusMessage('🛰️ SISTEMA CONECTADO: Ahora recibirás alertas críticas en segundo plano.');
-        } catch (e) {
-          setPushStatus('ERROR');
-          console.error('MobileDashboard: Push Registration Failed', e);
+          setStatusMessage('🛰️ CONEXIÓN ESTABLECIDA: Tu terminal ya está vinculado al Satélite de Emergencias.');
+        } else {
+          setStatusMessage('Permiso denegado. Ve a Ajustes del iPhone y permite las notificaciones para esta App.');
         }
+      } catch (e: any) {
+        setPushStatus('ERROR');
+        console.error('MobileDashboard: Registration Fatal Error', e);
+        setStatusMessage('Error técnico: ' + e.message);
       }
+    } else {
+      setStatusMessage('Tu navegador no soporta notificaciones de emergencia (Push). Usa Safari en iPhone.');
     }
     setNeedsPermission(false);
   };
