@@ -77,7 +77,7 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
                   tag: 'emergency-alert',
                   renotify: true,
                   requireInteraction: true // Keep it on screen
-                });
+                } as any);
               });
             } else {
               new Notification('🚨 EMERGENCIAS AVISO', {
@@ -100,6 +100,8 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
     return () => clearInterval(interval);
   }, [currentUser.id]);
 
+  const [showDetails, setShowDetails] = useState(false);
+
   useEffect(() => {
     if (!mapRef.current) {
       mapRef.current = L.map('mobile-map', { zoomControl: false, attributionControl: false }).setView([36.595, -4.52], 15);
@@ -115,7 +117,9 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
       });
       console.log('Incident Coords:', assignedIncident.coords);
       if (assignedIncident.coords && assignedIncident.coords.length === 2) {
-        markerRef.current = L.marker(assignedIncident.coords, { icon }).addTo(mapRef.current);
+        markerRef.current = L.marker(assignedIncident.coords, { icon })
+          .on('click', () => setShowDetails(true))
+          .addTo(mapRef.current);
         mapRef.current.flyTo(assignedIncident.coords, 17);
       }
     }
@@ -332,6 +336,81 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
           <h1 className="text-4xl font-black text-white uppercase italic mb-2">¡NUEVO AVISO!</h1>
           <p className="text-white font-bold text-xl mb-10">{assignedIncident?.type} en {assignedIncident?.location}</p>
           <button onClick={() => { setShowAlert(false); siren.stop(); updateStatus('BUSY'); }} className="w-full max-w-sm bg-white text-red-600 py-6 rounded-3xl text-xl font-black uppercase shadow-2xl animate-bounce">Aceptar AVISO</button>
+        </div>
+      )}
+      {showDetails && assignedIncident && (
+        <div className="fixed inset-0 z-[250] bg-black/90 flex items-center justify-center p-6 backdrop-blur-sm">
+          <div className="bg-card-dark w-full max-w-sm rounded-[40px] border border-white/5 overflow-hidden shadow-3xl animate-in zoom-in duration-300">
+            <div className="p-6 bg-white/5 border-b border-white/5 flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                <div className={`size-10 rounded-xl bg-${assignedIncident.color}-600 flex items-center justify-center shadow-lg`}>
+                  <span className="material-symbols-outlined text-white text-xl">info</span>
+                </div>
+                <div>
+                  <h3 className="text-white text-sm font-black uppercase italic tracking-tighter leading-none">Detalles del Aviso</h3>
+                  <p className="text-[#92adc9] text-[9px] font-black uppercase tracking-widest mt-1">{assignedIncident.id}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowDetails(false)}
+                className="size-10 rounded-full bg-white/5 text-white flex items-center justify-center hover:bg-white/10"
+              >
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <div className="p-8 space-y-6 max-h-[60vh] overflow-y-auto custom-scrollbar">
+              <div className="space-y-1">
+                <p className="text-[9px] font-black text-[#92adc9] uppercase tracking-[0.2em] ml-1">Tipo de Intervención</p>
+                <p className="text-white font-black text-xl uppercase italic leading-tight">{assignedIncident.type}</p>
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-[9px] font-black text-[#92adc9] uppercase tracking-[0.2em] ml-1">Ubicación Registrada</p>
+                <div className="flex items-center gap-2 text-white">
+                  <span className="material-symbols-outlined text-primary text-sm">location_on</span>
+                  <p className="font-bold text-sm tracking-tight">{assignedIncident.location}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <p className="text-[9px] font-black text-[#92adc9] uppercase tracking-[0.2em] ml-1">Prioridad</p>
+                  <div className={`inline-flex px-3 py-1 rounded-lg bg-${assignedIncident.color}-600/10 text-${assignedIncident.color}-500 border border-${assignedIncident.color}-500/20 text-[10px] font-black uppercase`}>
+                    {assignedIncident.priority.split(' - ')[0]}
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-[9px] font-black text-[#92adc9] uppercase tracking-[0.2em] ml-1">Hora Apertura</p>
+                  <p className="text-white font-mono font-bold text-sm tracking-widest">{assignedIncident.time}</p>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-[9px] font-black text-[#92adc9] uppercase tracking-[0.2em] ml-1">Teléfono de Contacto</p>
+                <a href={`tel:${assignedIncident.phone}`} className="flex items-center gap-3 bg-white/5 p-4 rounded-2xl border border-white/5 active:scale-95 transition-all">
+                  <span className="material-symbols-outlined text-green-500">call</span>
+                  <p className="text-white font-mono font-bold tracking-[0.1em]">{assignedIncident.phone}</p>
+                </a>
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-[9px] font-black text-[#92adc9] uppercase tracking-[0.2em] ml-1">Observaciones de Sala</p>
+                <div className="bg-black/20 p-5 rounded-3xl border border-white/5">
+                  <p className="text-[#92adc9] text-xs font-medium leading-relaxed italic">{assignedIncident.description}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-6 bg-white/5">
+              <button
+                onClick={() => setShowDetails(false)}
+                className="w-full h-14 bg-primary text-white rounded-2xl font-black uppercase text-xs shadow-xl border-b-4 border-black/20"
+              >
+                Entendido
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
