@@ -22,28 +22,62 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
 
-
-  const searchAddress = async () => {
-    if (address.length < 4) return;
+  const searchAddress = async (explicitAddress?: string) => {
+    const searchVal = explicitAddress || address;
+    if (searchVal.length < 3) return;
     setIsSearching(true);
     try {
-      const query = encodeURIComponent(`${address}, Benalmádena, Málaga, España`);
-      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}&limit=1`);
+      // Bounding box for Benalmádena [minLat, minLon, maxLat, maxLon]
+      const viewbox = "-4.60,36.56,-4.48,36.65";
+      const query = encodeURIComponent(`${searchVal}, Benalmádena`);
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}&viewbox=${viewbox}&bounded=1&limit=1`);
       const data = await response.json();
+
       if (data && data.length > 0) {
         const newCoords: [number, number] = [parseFloat(data[0].lat), parseFloat(data[0].lon)];
         setCoords(newCoords);
+        if (!explicitAddress) {
+          const betterName = data[0].display_name.split(',')[0];
+          setAddress(betterName);
+        }
         if (mapRef.current && markerRef.current) {
           markerRef.current.setLatLng(newCoords);
-          mapRef.current.flyTo(newCoords, 17);
+          mapRef.current.flyTo(newCoords, 18);
         }
       } else {
-        alert("Dirección no encontrada.");
+        // Fallback: search without bounding box but still Málaga/Spain context
+        const queryFallback = encodeURIComponent(`${searchVal}, Benalmádena, Málaga`);
+        const respFb = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${queryFallback}&limit=1`);
+        const dataFb = await respFb.json();
+        if (dataFb && dataFb.length > 0) {
+          const newCoords: [number, number] = [parseFloat(dataFb[0].lat), parseFloat(dataFb[0].lon)];
+          setCoords(newCoords);
+          if (mapRef.current && markerRef.current) {
+            markerRef.current.setLatLng(newCoords);
+            mapRef.current.flyTo(newCoords, 18);
+          }
+        } else {
+          alert("Dirección no encontrada en el callejero. Intente ser más específico o marque el punto en el mapa.");
+        }
       }
     } catch (error) {
       console.error(error);
     } finally {
       setIsSearching(false);
+    }
+  };
+
+  const reverseGeocode = async (lat: number, lon: number) => {
+    try {
+      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
+      const data = await response.json();
+      if (data && data.address) {
+        const street = data.address.road || data.address.pedestrian || data.address.suburb || "Ubicación desconocida";
+        const houseNumber = data.address.house_number ? `, ${data.address.house_number}` : "";
+        setAddress(`${street}${houseNumber}`);
+      }
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -54,6 +88,7 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
         maxZoom: 20,
         subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
       }).addTo(mapRef.current);
+
       markerRef.current = L.marker([36.595, -4.52], {
         draggable: false,
         icon: L.divIcon({
@@ -63,9 +98,15 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
           iconAnchor: [20, 40]
         })
       }).addTo(mapRef.current);
+
+      mapRef.current.on('click', (e: L.LeafletMouseEvent) => {
+        const { lat, lng } = e.latlng;
+        setCoords([lat, lng]);
+        if (markerRef.current) markerRef.current.setLatLng([lat, lng]);
+        reverseGeocode(lat, lng);
+      });
     }
   }, []);
-
 
   const handleCreate = async () => {
     if (!selectedType) {
@@ -84,7 +125,7 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
       type: selectedType,
       location: address,
       coords: coords,
-      time: new Date().toISOString(), // Use ISO string for DB timestamptz
+      time: new Date().toISOString(),
       priority: selectedPriority,
       color: selectedPriority.includes('CRÍTICA') ? 'red' : selectedPriority.includes('GRAVE') ? 'orange' : 'blue',
       assigned_personnel: [],
@@ -116,7 +157,6 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
     siren.play(4000);
     setCurrentView('DASHBOARD');
   };
-
 
   return (
     <div className="flex h-full bg-background-dark p-6 overflow-y-auto custom-scrollbar">
@@ -176,7 +216,7 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
                     <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-[#92adc9] text-xl">location_on</span>
                     <input value={address} onChange={e => setAddress(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && searchAddress()} className="w-full bg-border-dark/50 border-white/5 rounded-2xl h-14 text-white pl-12 pr-6 font-bold focus:ring-2 focus:ring-primary" placeholder="Escriba calle o plaza..." />
                   </div>
-                  <button onClick={searchAddress} disabled={isSearching} className="bg-border-dark px-6 rounded-2xl text-white font-black text-[10px] uppercase hover:bg-primary transition-all disabled:opacity-50">
+                  <button onClick={() => searchAddress()} disabled={isSearching} className="bg-border-dark px-6 rounded-2xl text-white font-black text-[10px] uppercase hover:bg-primary transition-all disabled:opacity-50">
                     {isSearching ? '...' : 'Ubicar'}
                   </button>
                 </div>
@@ -194,7 +234,8 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
           <div className="flex-1 bg-card-dark rounded-[48px] overflow-hidden border border-border-dark relative shadow-2xl min-h-[500px] group">
             <div id="picker-map" className="h-full w-full"></div>
             <div className="absolute top-6 left-6 z-[1000] bg-black/60 backdrop-blur-md px-4 py-2 rounded-xl border border-white/10 pointer-events-none group-hover:opacity-0 transition-opacity">
-              <p className="text-[9px] font-black text-white uppercase tracking-widest">Previsualización GPS</p>
+              <p className="text-[9px] font-black text-white uppercase tracking-widest leading-none">Previsualización GPS</p>
+              <p className="text-[7px] font-bold text-primary uppercase mt-1">Puedes hacer clic en el mapa para marcar</p>
             </div>
           </div>
 
