@@ -94,17 +94,17 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
 
   const testPush = async () => {
     if (pushStatus !== 'ACTIVE') {
-      alert('Primero debes habilitar el sistema.');
+      alert('SISTEMA NO ACTIVADO. Pulsa "Habilitar Sistema" primero.');
       return;
     }
     const { data: incident } = await supabase.from('incidents').select('*').limit(1).single();
-    await supabase.functions.invoke('push-notifier-final-v2', {
+    await supabase.functions.invoke('push-notifier-final-v3', {
       body: {
-        incident: incident || { type: 'TEST', location: 'PRUEBA' },
+        incident: incident || { id: 'DIAG-01', type: 'DIAGNÓSTICO', location: 'TERMINAL MÓVIL' },
         personnelIds: [currentUser.id]
       }
     });
-    alert('Se ha enviado una señal de despertar a tu móvil. Bloquea la pantalla ahora para probar.');
+    alert('PRUEBA ENVIADA.\n\nPasos obligatorios:\n1. Pulsa Aceptar.\n2. BLOQUEA EL MÓVIL ahora.\n3. Si en 10 seg no suena, revisa el ahorro de batería.');
   };
 
   useEffect(() => {
