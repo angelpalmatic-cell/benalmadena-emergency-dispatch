@@ -1,46 +1,48 @@
 
-// SW v3.0 - Emergencias Benalmádena
-// Proceso de Alerta de Nivel Operativo
+// SW v5.0 - Emergencias Benalmádena
+// Compatible con iOS 16.4+ (iPhone) y Android
 
 self.addEventListener('install', (e) => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(clients.claim()));
 
 self.addEventListener('push', (event) => {
-    console.log('SW: Push recibido');
+    let payload = {
+        title: '🚨 AVISO DE EMERGENCIA',
+        body: 'Nueva incidencia asignada por la Sala de Mando.'
+    };
 
-    let title = '🚨 EMERGENCIA';
-    let body = 'Aviso de evacuación o intervención.';
-
-    try {
-        if (event.data) {
+    if (event.data) {
+        try {
             const data = event.data.json();
-            title = data.title || title;
-            body = data.body || body;
+            payload.title = data.title || payload.title;
+            payload.body = data.body || payload.body;
+        } catch (e) {
+            payload.body = event.data.text();
         }
-    } catch (e) {
-        body = event.data ? event.data.text() : body;
     }
 
     const options = {
-        body: body,
-        icon: '/vite.svg',
-        badge: '/vite.svg',
-        vibrate: [500, 110, 500, 110, 450, 110, 200, 110, 170, 40, 450, 110, 200, 110, 170, 40, 500],
-        tag: 'emergency-alert',
+        body: payload.body,
+        icon: '/icon-512.png',
+        badge: '/icon-512.png',
+        // Simplificamos vibración para iPhone
+        vibrate: [500, 200, 500, 200, 500],
+        tag: 'emergency-' + Date.now(),
         renotify: true,
-        data: { url: '/' },
-        actions: [{ action: 'open', title: 'VER EMERGENCIA' }]
+        requireInteraction: true,
+        silent: false,
+        data: { url: '/' }
     };
 
     event.waitUntil(
-        self.registration.showNotification(title, options)
+        self.registration.showNotification(payload.title, options)
     );
 });
 
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
     event.waitUntil(
-        clients.matchAll({ type: 'window' }).then((clientList) => {
+        clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
             if (clientList.length > 0) return clientList[0].focus();
             return clients.openWindow('/');
         })

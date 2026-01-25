@@ -28,6 +28,21 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   const [pushStatus, setPushStatus] = useState<'IDLE' | 'REGISTERING' | 'ACTIVE' | 'ERROR'>('IDLE');
   const [showDiagnosticModal, setShowDiagnosticModal] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [debugEndpoint, setDebugEndpoint] = useState<string>('');
+
+  useEffect(() => {
+    // Check initial status
+    if (Notification.permission === 'granted') {
+      window.navigator.serviceWorker.ready.then(reg => {
+        reg.pushManager.getSubscription().then(sub => {
+          if (sub) {
+            setPushStatus('ACTIVE');
+            setDebugEndpoint(sub.endpoint.includes('apple') ? 'APPLE' : 'GOOGLE');
+          }
+        });
+      });
+    }
+  }, []);
   const [isStandalone, setIsStandalone] = useState(false);
 
   useEffect(() => {
@@ -385,7 +400,9 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
               <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${pushStatus === 'ACTIVE' ? 'bg-green-400' : 'bg-red-400'}`}></span>
               <span className={`relative inline-flex rounded-full h-2 w-2 ${pushStatus === 'ACTIVE' ? 'bg-green-500' : 'bg-red-500'}`}></span>
             </span>
-            <span className="text-[9px] font-black uppercase tracking-tighter">{pushStatus === 'ACTIVE' ? '🛰️ SATÉLITE OK' : 'NO CONECTADO'}</span>
+            <span className="text-[9px] font-black uppercase tracking-tighter">
+              {pushStatus === 'ACTIVE' ? `🛰️ OK | ${debugEndpoint}` : 'SIN SEÑAL'}
+            </span>
           </div>
           {assignedIncident && (
             <button onClick={openNav} className="bg-green-600 size-10 rounded-xl flex items-center justify-center shadow-xl">
