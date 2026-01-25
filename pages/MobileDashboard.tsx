@@ -129,13 +129,17 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
 
           // Store in DB
           setPushStatus('REGISTERING');
-          await supabase.from('push_subscriptions').upsert({
+          const { error: dbErr } = await supabase.from('push_subscriptions').upsert({
             user_id: currentUser.id,
             subscription: subscription.toJSON()
           }, { onConflict: 'user_id' });
 
+          if (dbErr) {
+            throw new Error("ERR_DB_SAVE: " + dbErr.message);
+          }
+
           setPushStatus('ACTIVE');
-          setStatusMessage('🛰️ CONEXIÓN ESTABLECIDA: Tu terminal ya está vinculado al Satélite de Emergencias.');
+          setStatusMessage('🛰️ CONEXIÓN ESTABLECIDA: Tu terminal ha sido registrado en el servidor de emergencias con éxito.');
         } else {
           setStatusMessage('Permiso denegado. Ve a Ajustes del iPhone y permite las notificaciones para esta App.');
         }
@@ -156,7 +160,7 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
       return;
     }
     const { data: incident } = await supabase.from('incidents').select('*').limit(1).single();
-    const { data, error } = await supabase.functions.invoke('push-notifier-master-v9', {
+    const { data, error } = await supabase.functions.invoke('push-notifier-master-v10', {
       body: {
         incident: incident || { id: 'DIAG-01', type: 'DIAGNÓSTICO', location: 'TERMINAL' },
         personnelIds: [currentUser.id]
@@ -170,8 +174,9 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
         setShowDiagnosticModal(true);
       } else {
         console.log('MobileDashboard: Failed to push', data);
-        const detail = data.results ? data.results[0].error : (data.msg || 'No registrado');
-        setStatusMessage('FALLO DE SATÉLITE: ' + detail + '. Prueba a pulsar Habilitar de nuevo.');
+        const detail = data.results ? data.results[0].error : (data.error || 'No registrado');
+        const debugInfo = data.debug ? `\n\nDEBUG: ${data.debug}` : '';
+        setStatusMessage('FALLO DE SATÉLITE: ' + detail + debugInfo + '. Pulsa HABILITAR otra vez.');
       }
     }
   };
@@ -427,7 +432,7 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
           </div>
           {pushStatus === 'ACTIVE' && (
             <div className="bg-white/5 px-3 py-2 rounded-xl border border-white/5 text-[8px] font-mono text-[#92adc9]">
-              ID: {currentUser.id.split('-')[0]}
+              ID: {currentUser.id}
             </div>
           )}
           {assignedIncident && (
