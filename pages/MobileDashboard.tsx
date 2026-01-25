@@ -160,24 +160,31 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
       return;
     }
     const { data: incident } = await supabase.from('incidents').select('*').limit(1).single();
-    const { data, error } = await supabase.functions.invoke('push-engine-final', {
-      body: {
-        incident: incident || { id: 'DIAG-01', type: 'DIAGNÓSTICO', location: 'TERMINAL' },
-        personnelIds: [currentUser.id]
-      }
-    });
 
-    if (error) {
-      setStatusMessage('ERROR DE SERVIDOR: ' + error.message);
-    } else {
+    try {
+      const response = await fetch('https://xstvdxkpaqirmrxopccb.supabase.co/functions/v1/push-final-v12', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${supabase.auth.getSession ? (await supabase.auth.getSession()).data.session?.access_token : ''}`
+        },
+        body: JSON.stringify({
+          incident: incident || { id: 'FIX-01', type: 'RE-VERIFICACIÓN', location: 'TERMINAL' },
+          personnelIds: [currentUser.id]
+        })
+      });
+
+      const data = await response.json();
+
       if (data.ok && data.results && data.results[0].success) {
         setShowDiagnosticModal(true);
       } else {
-        console.log('MobileDashboard: Failed to push', data);
         const detail = data.results ? data.results[0].error : (data.error || 'No registrado');
         const debugInfo = data.debug ? `\n\nDEBUG: ${data.debug}` : '';
         setStatusMessage('FALLO DE SATÉLITE: ' + detail + debugInfo + '. Pulsa HABILITAR otra vez.');
       }
+    } catch (e: any) {
+      setStatusMessage('ERROR DE CONEXIÓN: ' + e.message);
     }
   };
 
