@@ -153,6 +153,14 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
     setPersonToDelete(null);
   };
 
+  const deleteAllStaff = async () => {
+    if (confirm('PELIGRO: ¿Está COMPLETAMENTE SEGURO de que desea borrar a TODOS los efectivos? Esta acción es irreversible.')) {
+      const { error } = await supabase.from('staff').delete().neq('id', '0');
+      if (error) alert('Error al borrar: ' + error.message);
+      else fetchStaff();
+    }
+  };
+
   return (
     <div className="flex-1 p-8 lg:p-12 max-w-[1400px] mx-auto w-full overflow-y-auto pb-24 custom-scrollbar bg-background-dark">
       <div className="flex justify-between items-end mb-10">
@@ -164,9 +172,14 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
           </div>
         </div>
         {isAdmin && (
-          <button onClick={handleOpenAdd} className="bg-primary text-white h-16 px-8 rounded-3xl font-black uppercase flex items-center gap-3 shadow-xl hover:scale-105 active:scale-95 transition-all border-b-4 border-black/20">
-            <span className="material-symbols-outlined">person_add</span> Nueva Acreditación
-          </button>
+          <div className="flex gap-4">
+            <button onClick={deleteAllStaff} className="bg-red-600/10 text-red-500 h-16 px-6 rounded-3xl font-black uppercase flex items-center gap-3 border border-red-600/20 hover:bg-red-600 hover:text-white transition-all">
+              <span className="material-symbols-outlined">delete_forever</span> BÓRRAR TODO
+            </button>
+            <button onClick={handleOpenAdd} className="bg-primary text-white h-16 px-8 rounded-3xl font-black uppercase flex items-center gap-3 shadow-xl hover:scale-105 active:scale-95 transition-all border-b-4 border-black/20">
+              <span className="material-symbols-outlined">person_add</span> Nueva Acreditación
+            </button>
+          </div>
         )}
       </div>
 
