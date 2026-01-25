@@ -34,7 +34,7 @@ const App: React.FC = () => {
     // Initialize siren on first interaction to unlock audio
     const initAudio = () => {
       console.log('App: First interaction detected, initializing audio...');
-      siren.init();
+      siren.resume(); // Use resume instead of init to fully unlock on Chrome
       document.removeEventListener('click', initAudio);
       document.removeEventListener('keydown', initAudio);
     };

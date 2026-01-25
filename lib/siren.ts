@@ -12,6 +12,16 @@ export class SirenPlayer {
     init() {
         if (!this.ctx) {
             this.ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+            console.log('SirenPlayer: AudioContext created. State:', this.ctx.state);
+        }
+        return this.ctx;
+    }
+
+    async resume() {
+        this.init();
+        if (this.ctx && this.ctx.state === 'suspended') {
+            await this.ctx.resume();
+            console.log('SirenPlayer: Context resumed manually. State:', this.ctx.state);
         }
     }
 
