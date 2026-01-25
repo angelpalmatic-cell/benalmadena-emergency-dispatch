@@ -20,11 +20,22 @@ const App: React.FC = () => {
   const [currentTime, setCurrentTime] = useState(new Date().toLocaleTimeString('es-ES'));
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
+  const [isSirenPlaying, setIsSirenPlaying] = useState(false);
+
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentTime(new Date().toLocaleTimeString('es-ES'));
     }, 1000);
-    return () => clearInterval(timer);
+
+    // Sync isSirenPlaying state with SirenPlayer every 500ms
+    const sirenSync = setInterval(() => {
+      setIsSirenPlaying((siren as any).isPlaying);
+    }, 500);
+
+    return () => {
+      clearInterval(timer);
+      clearInterval(sirenSync);
+    };
   }, []);
 
   // Notification permission & Global Realtime listener for NEW INCIDENTS
@@ -160,16 +171,19 @@ const App: React.FC = () => {
             <p className="text-[#92adc9] text-[9px] font-black uppercase tracking-[0.2em]">Despacho Coordinado de Emergencias</p>
           </div>
         </div>
+
         <div className="flex items-center gap-4">
           {/* Siren Control Button (Visible if playing) */}
-          <button
-            onClick={() => siren.stop()}
-            className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-xl text-xs font-black animate-pulse shadow-lg"
-            title="Detener Sirena"
-          >
-            <span className="material-symbols-outlined">volume_off</span>
-            SILENCIAR
-          </button>
+          {isSirenPlaying && (
+            <button
+              onClick={() => siren.stop()}
+              className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-xl text-xs font-black animate-pulse shadow-lg"
+              title="Detener Sirena"
+            >
+              <span className="material-symbols-outlined">volume_off</span>
+              SILENCIAR
+            </button>
+          )}
 
           <div className="flex items-center gap-8">
             <div className="hidden md:flex gap-1 bg-black/20 p-1 rounded-2xl border border-white/5">
@@ -206,55 +220,6 @@ const App: React.FC = () => {
                 <span className="material-symbols-outlined">logout</span>
               </button>
             </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-4">
-        {/* Siren Control Button (Visible if playing) */}
-        <button
-          onClick={() => siren.stop()}
-          className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-xl text-xs font-black animate-pulse shadow-lg"
-          title="Detener Sirena"
-        >
-          <span className="material-symbols-outlined">volume_off</span>
-          SILENCIAR
-        </button>
-
-        <div className="flex items-center gap-8">
-          <div className="hidden md:flex gap-1 bg-black/20 p-1 rounded-2xl border border-white/5">
-            {[
-              { id: 'DASHBOARD', icon: 'dashboard', label: 'Sala de Mando' },
-              { id: 'NEW_INCIDENT', icon: 'add_alert', label: 'Nueva Incidencia' },
-              { id: 'UNITS', icon: 'airport_shuttle', label: 'Inventario de Flota' },
-              { id: 'STAFF', icon: 'badge', label: 'Efectivos' },
-              { id: 'HISTORY', icon: 'history', label: 'Historial' },
-              { id: 'CONFIG', icon: 'settings', label: 'Sistema' },
-            ].map(item => (
-              <button
-                key={item.id}
-                onClick={() => setCurrentView(item.id as View)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition-all ${currentView === item.id ? 'bg-primary text-white shadow-lg' : 'text-[#92adc9] hover:bg-white/5 hover:text-white'}`}
-              >
-                <span className="material-symbols-outlined text-[20px]">{item.icon}</span>
-                <span className="text-[10px] font-black uppercase tracking-wider hidden xl:block">{item.label}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-4 pl-4 border-l border-white/10">
-            <div className="text-right hidden md:block">
-              <p className="text-white text-xs font-black uppercase tracking-tighter">{currentUser.name}</p>
-              <p className="text-primary text-[10px] font-mono font-bold">{currentUser.indicative}</p>
-            </div>
-            <img src={currentUser.avatar || "https://i.pravatar.cc/150?u=user"} className="size-10 rounded-xl object-cover border-2 border-primary/20" />
-            <button
-              onClick={handleLogout}
-              className="size-10 flex items-center justify-center rounded-xl bg-red-600/10 text-red-500 hover:bg-red-600 hover:text-white transition-all border border-red-600/20"
-              title="Cerrar Sesión"
-            >
-              <span className="material-symbols-outlined">logout</span>
-            </button>
           </div>
         </div>
       </div>
