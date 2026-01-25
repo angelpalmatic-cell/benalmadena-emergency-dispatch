@@ -9,9 +9,10 @@ interface DashboardProps {
   currentUser: Personnel;
   messages: ChatMessage[];
   onSendMessage: (msg: ChatMessage) => void;
+  onClearChat: () => void;
 }
 
-const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, messages, onSendMessage }) => {
+const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, messages, onSendMessage, onClearChat }) => {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [staff, setStaff] = useState<Personnel[]>([]);
 
@@ -131,6 +132,12 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
       msg: currentMessage
     });
     setCurrentMessage('');
+  };
+
+  const handleClearChat = () => {
+    if (confirm('¿Está seguro de que desea borrar todo el historial del chat? Esta acción no se puede deshacer.')) {
+      onClearChat();
+    }
   };
 
   const handleDispatchPerson = async (personId: string) => {
@@ -313,7 +320,19 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
           </div>
           <form onSubmit={handleSendMessage} className="p-5 bg-black/30 border-t border-white/5 flex gap-4 shrink-0">
             <input value={currentMessage} onChange={e => setCurrentMessage(e.target.value)} className="flex-1 bg-border-dark/60 border-none rounded-2xl px-6 text-[13px] font-bold text-white focus:ring-2 focus:ring-primary" placeholder="Escriba mensaje de radio..." />
-            <button type="submit" className="bg-primary px-8 rounded-2xl text-white shadow-xl hover:brightness-110"><span className="material-symbols-outlined">send</span></button>
+            <div className="flex gap-2">
+              <button type="submit" className="bg-primary px-8 rounded-2xl text-white shadow-xl hover:brightness-110 flex items-center justify-center">
+                <span className="material-symbols-outlined">send</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleClearChat}
+                className="bg-red-600/10 text-red-500 px-4 rounded-2xl border border-red-600/20 hover:bg-red-600 hover:text-white transition-all flex items-center justify-center"
+                title="Borrar Chat"
+              >
+                <span className="material-symbols-outlined">delete_sweep</span>
+              </button>
+            </div>
           </form>
         </div>
       </section>

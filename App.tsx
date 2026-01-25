@@ -122,6 +122,10 @@ const App: React.FC = () => {
         };
         setMessages(prev => [...prev.slice(-49), newMessage]);
       })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'chat_messages' }, () => {
+        // If many deleted (clear chat), just refresh from DB or clear local
+        setMessages([]);
+      })
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
@@ -141,6 +145,16 @@ const App: React.FC = () => {
       if (error) console.error('Error sending message:', error);
     } catch (e) {
       console.error('Exception sending message:', e);
+    }
+  };
+
+  const clearChat = async () => {
+    try {
+      const { error } = await supabase.from('chat_messages').delete().neq('id', 0); // Delete all
+      if (error) console.error('Error clearing chat:', error);
+      else setMessages([]);
+    } catch (e) {
+      console.error('Exception clearing chat:', e);
     }
   };
 
@@ -230,7 +244,7 @@ const App: React.FC = () => {
           <span className="font-mono text-4xl font-black text-white/5 select-none">{currentTime}</span>
         </div>
 
-        {currentView === 'DASHBOARD' && <Dashboard setCurrentView={setCurrentView} currentUser={currentUser} messages={messages} onSendMessage={addGlobalMessage} />}
+        {currentView === 'DASHBOARD' && <Dashboard setCurrentView={setCurrentView} currentUser={currentUser} messages={messages} onSendMessage={addGlobalMessage} onClearChat={clearChat} />}
         {currentView === 'NEW_INCIDENT' && <NewIncident setCurrentView={setCurrentView} onSystemMessage={addGlobalMessage} />}
         {currentView === 'UNITS' && <Units currentUser={currentUser} />}
         {currentView === 'STAFF' && <Staff currentUser={currentUser} onSystemMessage={addGlobalMessage} />}
