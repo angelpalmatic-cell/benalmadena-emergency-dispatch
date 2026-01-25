@@ -74,6 +74,7 @@ export interface Personnel {
   lastCoords?: [number, number];
   dni?: string;
   email?: string;
+  phoneNumber?: string;
 }
 
 // Added missing Unit interface required by pages/Units.tsx

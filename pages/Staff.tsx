@@ -33,7 +33,8 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
     shift: 'Mañana',
     status: 'AVAILABLE',
     username: '',
-    password: ''
+    password: '',
+    phoneNumber: ''
   });
 
   const roles = ['Administrador', 'Observador', 'Jefatura', 'Operador'];
@@ -100,7 +101,8 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
         role: formData.role,
         department: formData.department,
         shift: formData.shift,
-        username: formData.email!.split('@')[0]
+        username: formData.email!.split('@')[0],
+        phone_number: formData.phoneNumber
       }).eq('id', editingPerson.id);
 
       if (error) alert('Error al actualizar');
@@ -110,7 +112,8 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
         name: formData.name,
         role: formData.role,
         indicative: formData.indicative,
-        department: formData.department
+        department: formData.department,
+        phone_number: formData.phoneNumber
       });
 
       if (error) {
@@ -207,6 +210,7 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
 
               <div className="bg-black/30 p-4 rounded-2xl border border-white/5 space-y-2">
                 <div className="flex justify-between text-[10px] font-black uppercase text-[#92adc9]"><span>DNI:</span> <span className="text-white">{person.dni || '---'}</span></div>
+                <div className="flex justify-between text-[10px] font-black uppercase text-[#92adc9]"><span>WhatsApp:</span> <span className="text-white">{person.phoneNumber || '---'}</span></div>
                 <div className="flex justify-between text-[10px] font-black uppercase text-[#92adc9]"><span>Email:</span> <span className="text-white/70 italic truncate ml-4 max-w-[150px]">{person.email || '---'}</span></div>
               </div>
 
@@ -232,112 +236,122 @@ const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
         </div>
       </div>
 
-      {showFormModal && (
-        <div className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-4 backdrop-blur-md">
-          <div className="bg-card-dark border border-border-dark rounded-[40px] w-full max-w-2xl overflow-hidden shadow-3xl animate-in zoom-in duration-300">
-            <div className="p-10 border-b border-border-dark flex justify-between items-center bg-white/5">
-              <div className="flex items-center gap-4">
-                <div className="size-12 rounded-2xl bg-primary/20 flex items-center justify-center text-primary">
-                  <span className="material-symbols-outlined text-3xl font-black">{editingPerson ? 'edit_square' : 'person_add'}</span>
+      {
+        showFormModal && (
+          <div className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-4 backdrop-blur-md">
+            <div className="bg-card-dark border border-border-dark rounded-[40px] w-full max-w-2xl overflow-hidden shadow-3xl animate-in zoom-in duration-300">
+              <div className="p-10 border-b border-border-dark flex justify-between items-center bg-white/5">
+                <div className="flex items-center gap-4">
+                  <div className="size-12 rounded-2xl bg-primary/20 flex items-center justify-center text-primary">
+                    <span className="material-symbols-outlined text-3xl font-black">{editingPerson ? 'edit_square' : 'person_add'}</span>
+                  </div>
+                  <h3 className="text-2xl font-black text-white uppercase italic tracking-tighter">{editingPerson ? 'Editar Acreditación' : 'Nueva Acreditación'}</h3>
                 </div>
-                <h3 className="text-2xl font-black text-white uppercase italic tracking-tighter">{editingPerson ? 'Editar Acreditación' : 'Nueva Acreditación'}</h3>
+                <button onClick={() => setShowFormModal(false)} className="size-10 flex items-center justify-center rounded-full bg-border-dark text-[#92adc9] hover:text-white transition-all"><span className="material-symbols-outlined">close</span></button>
               </div>
-              <button onClick={() => setShowFormModal(false)} className="size-10 flex items-center justify-center rounded-full bg-border-dark text-[#92adc9] hover:text-white transition-all"><span className="material-symbols-outlined">close</span></button>
+              <form onSubmit={handleSubmit} className="p-10 space-y-6 max-h-[75vh] overflow-y-auto custom-scrollbar">
+                <div className="grid grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Nombre Completo *</label>
+                    <input required value={formData.name} onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary" placeholder="Ejem: Juan Pérez" />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">DNI / NIE</label>
+                    <input value={formData.dni} onChange={e => setFormData(prev => ({ ...prev, dni: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold uppercase focus:ring-2 focus:ring-primary" placeholder="12345678X" />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Correo Electrónico *</label>
+                    <input required type="email" value={formData.email} onChange={e => setFormData(prev => ({ ...prev, email: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary" placeholder="juan.perez@ayto-benalmadena.es" />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Teléfono WhatsApp (Formato Int.) *</label>
+                    <input required value={formData.phoneNumber} onChange={e => setFormData(prev => ({ ...prev, phoneNumber: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary" placeholder="+34600000000" />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Indicativo Radio *</label>
+                    <input required value={formData.indicative} onChange={e => setFormData(prev => ({ ...prev, indicative: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-mono font-bold uppercase focus:ring-2 focus:ring-primary" placeholder="LIMA-1" />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Rol de Acceso</label>
+                    <select value={formData.role} onChange={e => setFormData(prev => ({ ...prev, role: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary">
+                      {roles.map(r => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-6">
+                  <div className="space-y-2"><label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Cuerpo</label><select value={formData.department} onChange={e => setFormData(prev => ({ ...prev, department: e.target.value as Department }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"><option value={Department.POLICE}>POLICÍA LOCAL</option><option value={Department.FIRE}>BOMBEROS</option><option value={Department.CIVIL_PROTECTION}>PROTECCIÓN CIVIL</option></select></div>
+                  <div className="space-y-2"><label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Turno</label><select value={formData.shift} onChange={e => setFormData(prev => ({ ...prev, shift: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"><option>Mañana</option><option>Tarde</option><option>Noche</option><option>Refuerzo</option></select></div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Contraseña de Acceso</label>
+                  <input
+                    type="text"
+                    value={formData.password}
+                    onChange={e => setFormData(prev => ({ ...prev, password: e.target.value }))}
+                    className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"
+                    placeholder={editingPerson ? "Dejar en blanco para mantener actual" : "Establecer clave de acceso..."}
+                  />
+                </div>
+
+                <div className="pt-2 flex gap-4">
+                  <button type="button" onClick={() => setShowFormModal(false)} className="flex-1 h-16 rounded-2xl bg-white/5 text-white font-black uppercase text-xs">Cancelar</button>
+                  <button type="submit" className="flex-[2] h-16 rounded-2xl bg-primary text-white font-black uppercase text-xs shadow-xl border-b-4 border-black/20">
+                    {editingPerson ? 'Guardar Cambios' : 'Emitir Acreditación'}
+                  </button>
+                </div>
+              </form>
             </div>
-            <form onSubmit={handleSubmit} className="p-10 space-y-6 max-h-[75vh] overflow-y-auto custom-scrollbar">
-              <div className="grid grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Nombre Completo *</label>
-                  <input required value={formData.name} onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary" placeholder="Ejem: Juan Pérez" />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">DNI / NIE</label>
-                  <input value={formData.dni} onChange={e => setFormData(prev => ({ ...prev, dni: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold uppercase focus:ring-2 focus:ring-primary" placeholder="12345678X" />
-                </div>
+          </div>
+        )
+      }
+
+      {
+        showDeleteModal && personToDelete && (
+          <div className="fixed inset-0 z-[200] bg-black/95 flex items-center justify-center p-6 backdrop-blur-md">
+            <div className="bg-card-dark w-full max-w-lg rounded-[48px] border border-red-500/20 p-10 shadow-3xl text-center space-y-8 animate-in zoom-in duration-300">
+              <div className="size-24 bg-red-600/20 text-red-600 rounded-[32px] flex items-center justify-center mx-auto border border-red-600/30">
+                <span className="material-symbols-outlined text-5xl font-black">person_remove</span>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Correo Electrónico *</label>
-                <input required type="email" value={formData.email} onChange={e => setFormData(prev => ({ ...prev, email: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary" placeholder="juan.perez@ayto-benalmadena.es" />
+              <div>
+                <h2 className="text-2xl font-black text-white uppercase italic tracking-tighter">¿DAR DE BAJA PERMANENTE?</h2>
+                <p className="text-[#92adc9] text-sm mt-3 font-medium px-4">
+                  Está a punto de revocar el acceso de <span className="text-white font-black uppercase">{personToDelete.name}</span> del sistema. Esta acción no se puede deshacer.
+                </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Indicativo Radio *</label>
-                  <input required value={formData.indicative} onChange={e => setFormData(prev => ({ ...prev, indicative: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-mono font-bold uppercase focus:ring-2 focus:ring-primary" placeholder="LIMA-1" />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Rol de Acceso</label>
-                  <select value={formData.role} onChange={e => setFormData(prev => ({ ...prev, role: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary">
-                    {roles.map(r => <option key={r} value={r}>{r}</option>)}
-                  </select>
-                </div>
+              <div className="bg-black/30 p-6 rounded-3xl border border-white/5 space-y-1">
+                <p className="text-[10px] font-black text-[#92adc9] uppercase tracking-widest">Credenciales a eliminar:</p>
+                <p className="text-white font-mono font-bold">{personToDelete.indicative} | {personToDelete.username}</p>
               </div>
 
-              <div className="grid grid-cols-2 gap-6">
-                <div className="space-y-2"><label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Cuerpo</label><select value={formData.department} onChange={e => setFormData(prev => ({ ...prev, department: e.target.value as Department }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"><option value={Department.POLICE}>POLICÍA LOCAL</option><option value={Department.FIRE}>BOMBEROS</option><option value={Department.CIVIL_PROTECTION}>PROTECCIÓN CIVIL</option></select></div>
-                <div className="space-y-2"><label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Turno</label><select value={formData.shift} onChange={e => setFormData(prev => ({ ...prev, shift: e.target.value }))} className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"><option>Mañana</option><option>Tarde</option><option>Noche</option><option>Refuerzo</option></select></div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-[#92adc9] uppercase ml-1">Contraseña de Acceso</label>
-                <input
-                  type="text"
-                  value={formData.password}
-                  onChange={e => setFormData(prev => ({ ...prev, password: e.target.value }))}
-                  className="w-full bg-border-dark border-none rounded-2xl h-14 text-white px-6 font-bold focus:ring-2 focus:ring-primary"
-                  placeholder={editingPerson ? "Dejar en blanco para mantener actual" : "Establecer clave de acceso..."}
-                />
-              </div>
-
-              <div className="pt-2 flex gap-4">
-                <button type="button" onClick={() => setShowFormModal(false)} className="flex-1 h-16 rounded-2xl bg-white/5 text-white font-black uppercase text-xs">Cancelar</button>
-                <button type="submit" className="flex-[2] h-16 rounded-2xl bg-primary text-white font-black uppercase text-xs shadow-xl border-b-4 border-black/20">
-                  {editingPerson ? 'Guardar Cambios' : 'Emitir Acreditación'}
+              <div className="flex flex-col gap-3">
+                <button
+                  onClick={confirmDelete}
+                  className="w-full h-18 bg-red-600 text-white rounded-3xl font-black uppercase text-sm shadow-xl border-b-4 border-black/20 hover:brightness-110 active:scale-95 transition-all"
+                >
+                  CONFIRMAR BAJA Y ELIMINAR
+                </button>
+                <button
+                  onClick={() => setShowDeleteModal(false)}
+                  className="w-full h-14 bg-white/5 text-white rounded-2xl font-black uppercase text-[10px] tracking-widest hover:bg-white/10"
+                >
+                  CANCELAR OPERACIÓN
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {showDeleteModal && personToDelete && (
-        <div className="fixed inset-0 z-[200] bg-black/95 flex items-center justify-center p-6 backdrop-blur-md">
-          <div className="bg-card-dark w-full max-w-lg rounded-[48px] border border-red-500/20 p-10 shadow-3xl text-center space-y-8 animate-in zoom-in duration-300">
-            <div className="size-24 bg-red-600/20 text-red-600 rounded-[32px] flex items-center justify-center mx-auto border border-red-600/30">
-              <span className="material-symbols-outlined text-5xl font-black">person_remove</span>
-            </div>
-
-            <div>
-              <h2 className="text-2xl font-black text-white uppercase italic tracking-tighter">¿DAR DE BAJA PERMANENTE?</h2>
-              <p className="text-[#92adc9] text-sm mt-3 font-medium px-4">
-                Está a punto de revocar el acceso de <span className="text-white font-black uppercase">{personToDelete.name}</span> del sistema. Esta acción no se puede deshacer.
-              </p>
-            </div>
-
-            <div className="bg-black/30 p-6 rounded-3xl border border-white/5 space-y-1">
-              <p className="text-[10px] font-black text-[#92adc9] uppercase tracking-widest">Credenciales a eliminar:</p>
-              <p className="text-white font-mono font-bold">{personToDelete.indicative} | {personToDelete.username}</p>
-            </div>
-
-            <div className="flex flex-col gap-3">
-              <button
-                onClick={confirmDelete}
-                className="w-full h-18 bg-red-600 text-white rounded-3xl font-black uppercase text-sm shadow-xl border-b-4 border-black/20 hover:brightness-110 active:scale-95 transition-all"
-              >
-                CONFIRMAR BAJA Y ELIMINAR
-              </button>
-              <button
-                onClick={() => setShowDeleteModal(false)}
-                className="w-full h-14 bg-white/5 text-white rounded-2xl font-black uppercase text-[10px] tracking-widest hover:bg-white/10"
-              >
-                CANCELAR OPERACIÓN
-              </button>
             </div>
           </div>
-        </div>
-      )}
-    </div>
+        )
+      }
+    </div >
   );
 };
 

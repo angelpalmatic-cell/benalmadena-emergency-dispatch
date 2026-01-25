@@ -76,7 +76,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 .single();
 
             if (data) {
-                setPersonnel(data as Personnel);
+                setPersonnel({
+                    ...data,
+                    phoneNumber: (data as any).phone_number
+                } as Personnel);
             } else {
                 console.log('No specific staff profile found.');
             }
@@ -132,7 +135,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     role: metaData.role || 'Operador',
                     indicative: metaData.indicative || 'PENDIENTE',
                     department: metaData.department || 'POLICÍA LOCAL',
-                    status: 'OFF'
+                    status: 'OFF',
+                    phone_number: metaData.phone_number || null
                 });
                 if (staffError) {
                     console.error('Error creating staff profile:', staffError);
