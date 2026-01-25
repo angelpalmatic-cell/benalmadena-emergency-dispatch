@@ -66,6 +66,23 @@ const Login: React.FC<any> = () => {
           </button>
         </form>
 
+        <div className="grid grid-cols-2 gap-4 mt-8">
+          <button
+            onClick={() => alert('Para instalar en ANDROID:\n1. Pulsa los tres puntos (⋮) arriba a la derecha.\n2. Pulsa "Instalar aplicación" o "Añadir a pantalla de inicio".')}
+            className="bg-white/5 border border-white/10 p-4 rounded-3xl flex flex-col items-center gap-2 hover:bg-white/10 transition-all"
+          >
+            <span className="material-symbols-outlined text-white">android</span>
+            <span className="text-[10px] font-black text-white uppercase italic">PWA Android</span>
+          </button>
+          <button
+            onClick={() => alert('Para instalar en iOS (iPhone):\n1. Pulsa el botón "Compartir" (el cuadrado con flecha abajo).\n2. Desliza hacia abajo y pulsa "Añadir a pantalla de inicio".')}
+            className="bg-white/5 border border-white/10 p-4 rounded-3xl flex flex-col items-center gap-2 hover:bg-white/10 transition-all"
+          >
+            <span className="material-symbols-outlined text-white">apple</span>
+            <span className="text-[10px] font-black text-white uppercase italic">PWA iPhone</span>
+          </button>
+        </div>
+
         <div className="text-center mt-8">
           <p className="text-[10px] text-[#92adc9] font-mono">C.E.S. Benalmádena v2.0</p>
         </div>

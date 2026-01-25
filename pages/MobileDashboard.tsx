@@ -24,12 +24,24 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
   const lastAlertedId = useRef<string | null>(null);
+  const [needsPermission, setNeedsPermission] = useState(false);
 
   useEffect(() => {
-    if (Notification.permission === 'default') {
-      Notification.requestPermission();
+    // Check if we need to request permissions
+    if ('Notification' in window && Notification.permission === 'default') {
+      setNeedsPermission(true);
     }
   }, []);
+
+  const requestPermissions = async () => {
+    // 1. Audio unlock
+    await siren.resume();
+    // 2. Notification request
+    if ('Notification' in window) {
+      await Notification.requestPermission();
+    }
+    setNeedsPermission(false);
+  };
 
   useEffect(() => {
     const syncData = async () => {
@@ -124,8 +136,12 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
       });
       console.log('Incident Coords:', assignedIncident.coords);
       if (assignedIncident.coords && assignedIncident.coords.length === 2) {
-        markerRef.current = L.marker(assignedIncident.coords, { icon })
-          .on('click', () => setShowDetails(true))
+        markerRef.current = L.marker(assignedIncident.coords, { icon, interactive: true })
+          .on('click', (e) => {
+            console.log('SW: Marker clicked');
+            L.DomEvent.stopPropagation(e);
+            setShowDetails(true);
+          })
           .addTo(mapRef.current);
         mapRef.current.flyTo(assignedIncident.coords, 17);
       }
@@ -300,11 +316,26 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
             <div className="grid grid-cols-2 gap-3">
               {(myStatus === 'BUSY' || myStatus === 'AVAILABLE') && <button onClick={() => updateStatus('EN_CAMINO')} className="h-16 bg-blue-600 rounded-2xl text-[11px] font-black uppercase text-white shadow-xl border-b-4 border-black/30">Salida</button>}
               {myStatus === 'EN_CAMINO' && <button onClick={() => updateStatus('EN_LUGAR')} className="h-16 bg-orange-600 rounded-2xl text-[11px] font-black uppercase text-white shadow-xl border-b-4 border-black/30">Llegada</button>}
-              {myStatus === 'EN_LUGAR' && <button onClick={() => setShowFeedbackModal(true)} className="col-span-2 h-16 bg-green-600 rounded-2xl text-[11px] font-black uppercase text-white shadow-xl border-b-4 border-black/30">Finalizar</button>}
+              {myStatus === 'EN_LUGAR' && <button onClick={() => setShowFeedbackModal(true)} className="h-16 bg-green-600 rounded-2xl text-[11px] font-black uppercase text-white shadow-xl border-b-4 border-black/30">Finalizar</button>}
+              {assignedIncident && <button onClick={() => setShowDetails(true)} className="h-16 bg-white/10 rounded-2xl text-[11px] font-black uppercase text-white border border-white/5">Ver Detalles</button>}
             </div>
           </div>
         )}
       </div>
+
+      {needsPermission && (
+        <div className="fixed inset-0 z-[1000] bg-primary flex flex-col items-center justify-center p-8 text-center text-white">
+          <span className="material-symbols-outlined text-7xl mb-6">notifications_active</span>
+          <h2 className="text-3xl font-black uppercase italic mb-4">Activar Avisos</h2>
+          <p className="font-bold mb-8 opacity-80 uppercase text-sm tracking-tight">Para recibir las sirenas y notificaciones de emergencia, necesitamos tu permiso de audio y avisos.</p>
+          <button
+            onClick={requestPermissions}
+            className="w-full bg-white text-primary py-6 rounded-3xl text-xl font-black uppercase shadow-2xl animate-pulse"
+          >
+            Habilitar Sistema
+          </button>
+        </div>
+      )}
 
       {panicConfirmed && (
         <div className="fixed inset-0 z-[300] bg-red-600/95 flex items-center justify-center p-6 backdrop-blur-md">
