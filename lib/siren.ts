@@ -16,59 +16,80 @@ export class SirenPlayer {
     }
 
     play(durationMs?: number) {
-        if (this.isPlaying) return;
+        console.log('SirenPlayer: Attempting to play siren...');
+        if (this.isPlaying) {
+            console.log('SirenPlayer: Already playing.');
+            return;
+        }
         this.init();
-        if (!this.ctx) return;
-
-        if (this.ctx.state === 'suspended') {
-            this.ctx.resume();
+        if (!this.ctx) {
+            console.error('SirenPlayer: AudioContext not initialized.');
+            return;
         }
 
-        this.isPlaying = true;
+        const startSiren = () => {
+            console.log('SirenPlayer: Starting oscillators...');
+            this.isPlaying = true;
 
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
+            const osc = this.ctx!.createOscillator();
+            const gain = this.ctx!.createGain();
 
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(600, this.ctx.currentTime);
-        gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+            osc.type = 'triangle'; // Triangle sounds more like a siren and is less harsh
+            osc.frequency.setValueAtTime(440, this.ctx!.currentTime);
+            gain.gain.setValueAtTime(0.2, this.ctx!.currentTime);
 
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start();
+            osc.connect(gain);
+            gain.connect(this.ctx!.destination);
+            osc.start();
 
-        const lfo = this.ctx.createOscillator();
-        lfo.type = 'square';
-        lfo.frequency.value = 0.8;
-        const lfoGain = this.ctx.createGain();
-        lfoGain.gain.value = 300;
+            const lfo = this.ctx!.createOscillator();
+            lfo.type = 'square';
+            lfo.frequency.value = 0.5; // Slower High-Low
+            const lfoGain = this.ctx!.createGain();
+            lfoGain.gain.value = 200;
 
-        osc.frequency.value = 900;
+            osc.frequency.value = 600;
 
-        lfo.connect(lfoGain);
-        lfoGain.connect(osc.frequency);
-        lfo.start();
+            lfo.connect(lfoGain);
+            lfoGain.connect(osc.frequency);
+            lfo.start();
 
-        this.osc1 = osc;
-        (this as any)._lfo = lfo;
-        (this as any)._gain = gain;
+            this.osc1 = osc;
+            (this as any)._lfo = lfo;
+            (this as any)._gain = gain;
 
-        if (durationMs) {
-            this.interval = setTimeout(() => this.stop(), durationMs);
+            if (durationMs) {
+                this.interval = setTimeout(() => this.stop(), durationMs);
+            }
+        };
+
+        if (this.ctx.state === 'suspended') {
+            console.log('SirenPlayer: Context is suspended, resuming...');
+            this.ctx.resume().then(() => {
+                console.log('SirenPlayer: Context resumed.');
+                startSiren();
+            }).catch(err => {
+                console.error('SirenPlayer: Failed to resume context:', err);
+            });
+        } else {
+            startSiren();
         }
     }
 
     stop() {
+        console.log('SirenPlayer: Stopping siren...');
         if (!this.isPlaying) return;
         if (this.interval) clearTimeout(this.interval);
         if (this.osc1) {
             try {
                 this.osc1.stop();
-                (this as any)._lfo.stop();
+                if ((this as any)._lfo) (this as any)._lfo.stop();
                 this.osc1.disconnect();
-                (this as any)._lfo.disconnect();
-                (this as any)._gain.disconnect();
-            } catch (e) { }
+                if ((this as any)._lfo) (this as any)._lfo.disconnect();
+                if ((this as any)._gain) (this as any)._gain.disconnect();
+            } catch (e) {
+                console.error('SirenPlayer: Error stopping oscillators:', e);
+            }
         }
         this.isPlaying = false;
     }

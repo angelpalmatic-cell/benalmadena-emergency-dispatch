@@ -29,6 +29,15 @@ const App: React.FC = () => {
 
   // Notification permission & Global Realtime listener for NEW INCIDENTS
   useEffect(() => {
+    // Initialize siren on first interaction to unlock audio
+    const initAudio = () => {
+      siren.init();
+      document.removeEventListener('click', initAudio);
+      document.removeEventListener('keydown', initAudio);
+    };
+    document.addEventListener('click', initAudio);
+    document.addEventListener('keydown', initAudio);
+
     if ('Notification' in window) {
       Notification.requestPermission();
     }
@@ -41,7 +50,6 @@ const App: React.FC = () => {
         if (Notification.permission === 'granted') {
           const n = new Notification('🚨 NUEVA EMERGENCIA', {
             body: `${newInc.type} en ${newInc.location}`,
-            icon: '/emergency_icon.png', // Fallback to generic if needed
             tag: 'new-incident'
           });
           n.onclick = () => {
