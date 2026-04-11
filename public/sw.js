@@ -24,15 +24,23 @@ self.addEventListener('push', (event) => {
         body: payload.body,
         icon: '/icon-512.png',
         badge: '/icon-512.png',
-        vibrate: [500, 200, 500, 200, 500],
+        vibrate: [1000, 500, 1000, 500, 1000, 500, 1000, 500, 1000],
         tag: 'emergency-' + Date.now(),
         renotify: true,
         // Eliminado requireInteraction en iOS WebPush puro porque puede causar que algunos payloads silenciosos se bloqueen
         data: { url: '/' }
     };
 
+    // Alertar al navegador abierto para que haga sonar la Web Audio API genérica
     event.waitUntil(
-        self.registration.showNotification(payload.title, options)
+        Promise.all([
+            self.registration.showNotification(payload.title, options),
+            self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
+                clients.forEach(client => {
+                    client.postMessage({ type: 'TRIGGER_SIREN' });
+                });
+            })
+        ])
     );
 });
 

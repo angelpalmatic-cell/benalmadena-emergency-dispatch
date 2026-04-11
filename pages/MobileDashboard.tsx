@@ -309,6 +309,26 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
     }
   }, [assignedIncident]);
 
+  // Novedad: Escucha inyecciones directas de Audio Sirena desde el Service Worker (Web Push para Android)
+  useEffect(() => {
+    const handleSWMessage = (event: MessageEvent) => {
+      if (event.data && event.data.type === 'TRIGGER_SIREN') {
+        console.log('MobileDashboard: Receptor SW manda disparar sirena nativa');
+        siren.play(6000); // Tocar la sirena superponiéndola fuertemente
+      }
+    };
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleSWMessage);
+    }
+
+    return () => {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', handleSWMessage);
+      }
+    };
+  }, []);
+
   const silentAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const initWakeLock = () => {
