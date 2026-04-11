@@ -309,19 +309,50 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
     }
   }, [assignedIncident]);
 
-  // Novedad: Escucha inyecciones directas de Audio Sirena desde el Service Worker (Web Push para Android)
+  const SILENT_URL = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAwADAA==';
+  const silentAudioRef = useRef<HTMLAudioElement | null>(null);
+  const sirenUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    // Pre-cache native wav siren into memory to avoid network drops when screen is off
+    fetch('/siren.wav').then(res => res.blob()).then(blob => {
+      sirenUrlRef.current = URL.createObjectURL(blob);
+    }).catch(e => console.error('Failed to pre-cache siren.wav', e));
+  }, []);
+
+  // Novedad: Escucha inyecciones directas de Audio Sirena desde el Service Worker (Web Push)
   useEffect(() => {
     const handleSWMessage = (event: MessageEvent) => {
       if (event.data && event.data.type === 'TRIGGER_SIREN') {
-        console.log('MobileDashboard: Receptor SW manda disparar sirena nativa');
-        siren.play(6000); // Tocar la sirena superponiéndola fuertemente
+        console.log('MobileDashboard: Receptor SW manda disparar sirena nativa (Hardware Bypass)');
+        siren.play(6000); // Intento 1: Web Audio API (potente)
+        
+        // Intento 2 (Infalible iOS/Android Locked): Secuestrar el HTMLAudio activo
+        if (silentAudioRef.current && sirenUrlRef.current) {
+          try {
+            silentAudioRef.current.pause();
+            silentAudioRef.current.src = sirenUrlRef.current;
+            silentAudioRef.current.loop = true;
+            silentAudioRef.current.play().catch(e => console.error('Failed hijack play', e));
+            
+            // Revertir a silencio a los 6 segundos
+            setTimeout(() => {
+              if (silentAudioRef.current) {
+                silentAudioRef.current.pause();
+                silentAudioRef.current.src = SILENT_URL;
+                silentAudioRef.current.play().catch(e => console.error('Failed back-silence', e));
+              }
+            }, 6000);
+          } catch(e) {
+            console.error('Audio Hijack error', e);
+          }
+        }
       }
     };
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('message', handleSWMessage);
     }
-
     return () => {
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.removeEventListener('message', handleSWMessage);
@@ -329,11 +360,9 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
     };
   }, []);
 
-  const silentAudioRef = useRef<HTMLAudioElement | null>(null);
-
   const initWakeLock = () => {
-    if (!silentAudioRef.current && isIPhone) {
-      silentAudioRef.current = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAwADAA==');
+    if (!silentAudioRef.current) {
+      silentAudioRef.current = new Audio(SILENT_URL);
       silentAudioRef.current.loop = true;
     }
   };
