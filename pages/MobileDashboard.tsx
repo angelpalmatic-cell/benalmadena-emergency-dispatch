@@ -415,6 +415,22 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
         msg: `¡ESTOY EN PELIGRO! NECESITO APOYO URGENTE EN MI UBICACIÓN ACTUAL.`,
         isPanic: true
       });
+    } else {
+      const statusTranslations: Record<string, string> = {
+        'AVAILABLE': '🟢 Entra Disponible / Libre',
+        'BUSY': '🟡 Acusa recibo / En proceso',
+        'EN_CAMINO': '🟠 En Camino / Salida a punto',
+        'EN_LUGAR': '🔵 Llegada al Lugar de intervención',
+        'BREAK': '☕ Pausa / En Descanso',
+        'OFF': '⚫ Finaliza Turno y desconecta'
+      };
+
+      onSendMessage({
+        id: Date.now(),
+        time,
+        from: 'STATUS',
+        msg: `${currentUser.indicative} (${currentUser.name}) -> ${statusTranslations[newStatus] || newStatus}`
+      });
     }
   };
 
