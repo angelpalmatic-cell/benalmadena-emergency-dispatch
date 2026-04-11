@@ -23,46 +23,47 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
   const markerRef = useRef<L.Marker | null>(null);
 
   const searchAddress = async (explicitAddress?: string) => {
-    const searchVal = explicitAddress || address;
-    if (searchVal.length < 3) return;
-    setIsSearching(true);
-    try {
-      const queryText = searchVal.toLowerCase().includes('benalmádena') ? searchVal : `${searchVal}, Benalmádena`;
-      const query = encodeURIComponent(queryText);
-      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}&limit=5`);
-      const data = await response.json();
-
-      if (data && data.length > 0) {
-        // Prefer results that strictly contain Benalmádena in the display name
-        const bestMatch = data.find((d: any) => d.display_name.toLowerCase().includes('benalmádena')) || data[0];
-        const newCoords: [number, number] = [parseFloat(bestMatch.lat), parseFloat(bestMatch.lon)];
-        setCoords(newCoords);
-
-        const parts = bestMatch.display_name.split(',');
-        const cleanName = parts[0].trim() + (parts[1] && !isNaN(parseInt(parts[1])) ? `, ${parts[1].trim()}` : '');
-        if (!explicitAddress) setAddress(cleanName);
-
-        if (mapRef.current && markerRef.current) {
-          markerRef.current.setLatLng(newCoords);
-          mapRef.current.flyTo(newCoords, 18);
+      const searchVal = explicitAddress || address;
+      if (searchVal.length < 3) return;
+      setIsSearching(true);
+      try {
+        const queryText = searchVal.toLowerCase().includes('benalmádena') ? searchVal : `${searchVal}, Benalmádena`;
+        const query = encodeURIComponent(queryText);
+        const response = await fetch(`https://photon.komoot.io/api/?q=${query}&limit=5`);
+        const data = await response.json();
+  
+        if (data && data.features && data.features.length > 0) {
+          const bestMatch = data.features.find((f: any) => f.properties.city?.toLowerCase().includes('benalmádena') || f.properties.state?.toLowerCase().includes('andalucía')) || data.features[0];
+          const newCoords: [number, number] = [bestMatch.geometry.coordinates[1], bestMatch.geometry.coordinates[0]];
+          setCoords(newCoords);
+  
+          const st = bestMatch.properties.street || bestMatch.properties.name || "Ubicación seleccionada";
+          const hn = bestMatch.properties.housenumber ? `, ${bestMatch.properties.housenumber}` : "";
+          const cleanName = st + hn;
+          if (!explicitAddress) setAddress(cleanName);
+  
+          if (mapRef.current && markerRef.current) {
+            markerRef.current.setLatLng(newCoords);
+            mapRef.current.flyTo(newCoords, 18);
+          }
+        } else {
+          alert("No se ha podido localizar la dirección exacta. Por favor, pruebe a marcar el punto directamente en el mapa satélite.");
         }
-      } else {
-        alert("No se ha podido localizar la dirección exacta. Por favor, pruebe a marcar el punto directamente en el mapa satélite.");
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setIsSearching(false);
       }
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setIsSearching(false);
-    }
   };
 
   const reverseGeocode = async (lat: number, lon: number) => {
     try {
-      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
+      const response = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}`);
       const data = await response.json();
-      if (data && data.address) {
-        const street = data.address.road || data.address.pedestrian || data.address.suburb || "Ubicación desconocida";
-        const houseNumber = data.address.house_number ? `, ${data.address.house_number}` : "";
+      if (data && data.features && data.features.length > 0) {
+        const props = data.features[0].properties;
+        const street = props.street || props.name || props.type || "Ubicación desconocida";
+        const houseNumber = props.housenumber ? `, ${props.housenumber}` : "";
         setAddress(`${street}${houseNumber}`);
       }
     } catch (e) {
@@ -73,9 +74,9 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
   useEffect(() => {
     if (!mapRef.current) {
       mapRef.current = L.map('picker-map', { zoomControl: false, attributionControl: false }).setView([36.595, -4.52], 14);
-      L.tileLayer('http://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', {
-        maxZoom: 20,
-        subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap contributors'
       }).addTo(mapRef.current);
 
       markerRef.current = L.marker([36.595, -4.52], {
@@ -94,6 +95,20 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
         if (markerRef.current) markerRef.current.setLatLng([lat, lng]);
         reverseGeocode(lat, lng);
       });
+
+      const pendingStr = localStorage.getItem('pending_coords');
+      if (pendingStr) {
+        try {
+          const pc = JSON.parse(pendingStr);
+          if (pc && pc.length === 2) {
+            setCoords(pc);
+            markerRef.current.setLatLng(pc);
+            mapRef.current.flyTo(pc, 18);
+            reverseGeocode(pc[0], pc[1]);
+          }
+        } catch(e) {}
+        localStorage.removeItem('pending_coords');
+      }
     }
   }, []);
 
@@ -132,7 +147,7 @@ const NewIncident: React.FC<NewIncidentProps> = ({ setCurrentView, onSystemMessa
 
     if (error) {
       console.error('Error creating incident:', error);
-      alert('Error al crear incidencia en la base de datos.');
+      alert('Error al crear incidencia en la base de datos: ' + (error.message || JSON.stringify(error)));
       return;
     }
 

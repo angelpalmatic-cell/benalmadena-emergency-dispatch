@@ -26,6 +26,9 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   const mapRef = useRef<L.Map | null>(null);
   const markersRef = useRef<{ [key: string]: L.Marker }>({});
 
+  const [contextMenu, setContextMenu] = useState<{ x: number, y: number, latlng: L.LatLng } | null>(null);
+
+
   const fetchIncidents = async () => {
     const { data } = await supabase
       .from('incidents')
@@ -78,10 +81,16 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   useEffect(() => {
     if (!mapRef.current) {
       mapRef.current = L.map('map', { zoomControl: false, attributionControl: false }).setView([36.595, -4.52], 14);
-      L.tileLayer('http://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', {
-        maxZoom: 20,
-        subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap contributors'
       }).addTo(mapRef.current);
+
+      mapRef.current.on('contextmenu', (e: L.LeafletMouseEvent) => {
+        setContextMenu({ x: e.containerPoint.x, y: e.containerPoint.y, latlng: e.latlng });
+      });
+      mapRef.current.on('click', () => setContextMenu(null));
+      mapRef.current.on('dragstart', () => setContextMenu(null));
     }
 
     (Object.values(markersRef.current) as L.Marker[]).forEach(m => m.remove());
@@ -246,7 +255,37 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   const activePanicAlerts = activeStaff.filter(s => s.status === 'PANIC');
 
   return (
-    <div className="flex h-full bg-background-dark overflow-hidden">
+    <div className="flex h-full bg-background-dark overflow-hidden relative">
+      {contextMenu && (
+        <div 
+          style={{ top: contextMenu.y + 100, left: contextMenu.x + 350 }} 
+          className="fixed z-[9999] bg-card-dark border border-white/20 rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.8)] backdrop-blur-md p-2 flex flex-col gap-1 min-w-[200px]"
+        >
+          <div className="px-3 py-2 text-[9px] font-black uppercase text-[#92adc9] border-b border-white/5 mb-1">Acción Rápida GPS</div>
+          <button 
+            onClick={() => {
+              localStorage.setItem('pending_coords', JSON.stringify([contextMenu.latlng.lat, contextMenu.latlng.lng]));
+              setContextMenu(null);
+              setCurrentView('NEW_INCIDENT');
+            }} 
+            className="flex items-center gap-3 px-4 py-3 text-white text-xs font-bold hover:bg-primary rounded-xl transition-colors text-left"
+          >
+            <span className="material-symbols-outlined text-[18px]">add_alert</span>
+            Añadir Incidencia Aquí
+          </button>
+          <button 
+            onClick={() => {
+              setContextMenu(null);
+              alert("Coordenadas guardadas en portapapeles. Ve a Recursos o Efectivos para usar esta ubicación.");
+            }} 
+            className="flex items-center gap-3 px-4 py-3 text-white text-xs font-bold hover:bg-white/10 rounded-xl transition-colors text-left border-t border-white/5"
+          >
+            <span className="material-symbols-outlined text-[18px]">location_on</span>
+            Copiar Coordenadas
+          </button>
+        </div>
+      )}
+
       {/* Alerta de Pánico Superpuesta */}
       {activePanicAlerts.length > 0 && (
         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[2000] w-full max-w-xl px-4 animate-bounce">

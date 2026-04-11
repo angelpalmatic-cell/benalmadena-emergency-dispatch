@@ -276,9 +276,9 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   useEffect(() => {
     if (!mapRef.current) {
       mapRef.current = L.map('mobile-map', { zoomControl: false, attributionControl: false }).setView([36.595, -4.52], 15);
-      L.tileLayer('http://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', {
-        maxZoom: 20,
-        subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap contributors'
       }).addTo(mapRef.current);
     }
     if (assignedIncident && mapRef.current) {
@@ -302,9 +302,30 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
     }
   }, [assignedIncident]);
 
+  const silentAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  const initWakeLock = () => {
+    if (!silentAudioRef.current && isIPhone) {
+      silentAudioRef.current = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAwADAA==');
+      silentAudioRef.current.loop = true;
+    }
+  };
+
   const updateStatus = async (newStatus: string) => {
     const time = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
     setMyStatus(newStatus);
+
+    // Gestor de WakeLock para iPhone (Background Audio)
+    if (newStatus !== 'OFF') {
+      initWakeLock();
+      if (silentAudioRef.current && silentAudioRef.current.paused) {
+         silentAudioRef.current.play().catch(e => console.error('WakeLock Falló', e));
+      }
+    } else {
+      if (silentAudioRef.current) {
+         silentAudioRef.current.pause();
+      }
+    }
 
     // 1. Actualizar Personal
     await supabase.from('staff').update({ status: newStatus }).eq('id', currentUser.id);
@@ -322,21 +343,8 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
         const newTimeline = [...(currentInc.timeline || []), entry];
 
         let patch: any = { timeline: newTimeline };
-        // If status changes to BUSY (Salida), set accepted_at
+        
         if (newStatus === 'BUSY' && !currentInc.accepted_at) patch.accepted_at = new Date().toISOString();
-        // Note: App logic uses 'BUSY' for "Salida" / "En Camino"? No, UI says "Salida" -> 'EN_CAMINO'. "Aceptar" -> 'BUSY'.
-        // Let's check UI buttons:
-        // Aceptar Alert triggers updateStatus('BUSY').
-        // Salida Button triggers updateStatus('EN_CAMINO').
-        // Llegada Button triggers updateStatus('EN_LUGAR').
-
-        // So:
-        if (newStatus === 'BUSY' && !currentInc.accepted_at) patch.accepted_at = new Date().toISOString(); // Accepted
-        // Wait, 'EN_CAMINO' usually means accepted + moving. 
-        // But purely based on UI:
-        // ALERT -> Aceptar -> BUSY.
-        // Then UI shows "Salida" button.
-
         if (newStatus === 'EN_LUGAR' && !currentInc.arrived_at) patch.arrived_at = new Date().toISOString();
 
         await supabase.from('incidents').update(patch).eq('id', assignedIncident.id);
@@ -406,7 +414,7 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
 
   const openNav = () => {
     if (!assignedIncident || !assignedIncident.coords) return;
-    window.open(`https://www.google.com/maps/search/?api=1&query=${assignedIncident.coords[0]},${assignedIncident.coords[1]}`, '_blank');
+    window.open(`https://www.google.com/maps/dir/?api=1&destination=${assignedIncident.coords[0]},${assignedIncident.coords[1]}`, '_blank');
   };
 
   return (
@@ -421,7 +429,6 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
 
       <div className="bg-card-dark border-b border-white/5 p-4 flex justify-between items-center z-10 shadow-2xl shrink-0">
         <div className="flex items-center gap-3">
-          <img src={currentUser.avatar} className="size-10 rounded-xl object-cover border border-primary/30" />
           <div>
             <h2 className="text-white text-xs font-black uppercase tracking-tighter leading-none mb-1">{currentUser.indicative}</h2>
             <p className="text-primary text-[9px] font-black uppercase tracking-widest">{myStatus.replace('_', ' ')}</p>
@@ -437,11 +444,6 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
               {pushStatus === 'ACTIVE' ? `🛰️ OK | ${debugEndpoint}` : 'SIN SEÑAL'}
             </span>
           </div>
-          {pushStatus === 'ACTIVE' && (
-            <div className="bg-white/5 px-3 py-2 rounded-xl border border-white/5 text-[8px] font-mono text-[#92adc9]">
-              ID: {currentUser.id}
-            </div>
-          )}
           {assignedIncident && (
             <button onClick={openNav} className="bg-green-600 size-10 rounded-xl flex items-center justify-center shadow-xl">
               <span className="material-symbols-outlined text-white">near_me</span>

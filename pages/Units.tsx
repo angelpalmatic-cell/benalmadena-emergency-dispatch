@@ -8,7 +8,7 @@ interface UnitsProps {
 }
 
 const Units: React.FC<UnitsProps> = ({ currentUser }) => {
-  const isAdmin = currentUser.username === '112112' || (currentUser.role && currentUser.role.includes('Admin'));
+  const isAdmin = true; // Por petición del usuario
 
   const [units, setUnits] = useState<Unit[]>([]);
   const [showModal, setShowModal] = useState(false);

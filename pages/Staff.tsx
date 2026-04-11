@@ -11,7 +11,7 @@ interface StaffProps {
 
 const Staff: React.FC<StaffProps> = ({ currentUser, onSystemMessage }) => {
   const { signUp } = useAuth();
-  const isAdmin = currentUser.username === '112112' || (currentUser.role && currentUser.role.includes('Admin'));
+  const isAdmin = true; // Por petición del usuario, control total permitido
 
   const [staffList, setStaffList] = useState<Personnel[]>([]);
   const [activeTab, setActiveTab] = useState<Department>(Department.ALL);

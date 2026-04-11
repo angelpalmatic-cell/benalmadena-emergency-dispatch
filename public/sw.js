@@ -25,12 +25,10 @@ self.addEventListener('push', (event) => {
         body: payload.body,
         icon: '/icon-512.png',
         badge: '/icon-512.png',
-        // Simplificamos vibración para iPhone
         vibrate: [500, 200, 500, 200, 500],
         tag: 'emergency-' + Date.now(),
         renotify: true,
-        requireInteraction: true,
-        silent: false,
+        // Eliminado requireInteraction en iOS WebPush puro porque puede causar que algunos payloads silenciosos se bloqueen
         data: { url: '/' }
     };
 
