@@ -1,5 +1,4 @@
-
-// SW v5.0 - Emergencias Benalmádena
+// SW v5.1 - Emergencias Benalmádena (iOS Fix - WakeLock)
 // Compatible con iOS 16.4+ (iPhone) y Android
 
 self.addEventListener('install', (e) => self.skipWaiting());
