@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import L from 'leaflet';
 import { View, Incident, ChatMessage, Personnel, Department } from '../types';
 import { supabase } from '../lib/supabase';
+import { usePcamgest } from '../hooks/usePcamgest';
 
 interface DashboardProps {
   setCurrentView: (view: View) => void;
@@ -16,6 +17,9 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [staff, setStaff] = useState<Personnel[]>([]);
 
+  // Hook de PCAMGEST
+  const { positions: pcamgestPositions } = usePcamgest();
+
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showCloseModal, setShowCloseModal] = useState(false);
@@ -25,6 +29,7 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   const chatEndRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersRef = useRef<{ [key: string]: L.Marker }>({});
+  const pcamgestMarkersRef = useRef<{ [key: string]: L.Marker }>({});
 
   const [contextMenu, setContextMenu] = useState<{ x: number, y: number, latlng: L.LatLng } | null>(null);
 
@@ -129,10 +134,31 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
       }
     });
 
+    // Render Pcamgest unidades en mapa (Protección Civil / Ext)
+    if (!pcamgestMarkersRef.current) pcamgestMarkersRef.current = {};
+    (Object.values(pcamgestMarkersRef.current) as L.Marker[]).forEach((m: any) => m.remove());
+    pcamgestMarkersRef.current = {};
+
+    pcamgestPositions.forEach(pos => {
+      const pcamIcon = L.divIcon({
+        className: 'custom-div-icon',
+        html: `<div class="size-8 bg-blue-500 rounded-full border-2 border-white flex items-center justify-center shadow-lg transform transition-all duration-500">
+                <span class="material-symbols-outlined text-white text-[14px]">local_shipping</span>
+               </div>
+               <div class="mt-1 bg-black/60 text-white text-[9px] font-black uppercase px-2 py-0.5 rounded backdrop-blur-md whitespace-nowrap overflow-hidden text-ellipsis max-w-[80px]">
+                 ${pos.name || pos.id}
+               </div>`,
+        iconSize: [32, 50],
+        iconAnchor: [16, 25]
+      });
+      const m = L.marker([pos.lat, pos.lng], { icon: pcamIcon }).addTo(mapRef.current!);
+      (pcamgestMarkersRef.current as any)[pos.id] = m;
+    });
+
     if (selectedIncident && mapRef.current && selectedIncident.coords) {
       mapRef.current.flyTo(selectedIncident.coords, 16);
     }
-  }, [incidents, selectedIncidentId, activeStaff]);
+  }, [incidents, selectedIncidentId, activeStaff, pcamgestPositions]);
 
   const handleSendMessage = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
