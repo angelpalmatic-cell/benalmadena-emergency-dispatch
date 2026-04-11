@@ -37,6 +37,8 @@ const App: React.FC = () => {
       clearInterval(sirenSync);
     };
   }, []);
+  const isMobile = window.innerWidth < 1024;
+  const isAdmin = currentUser?.username === '112112' || (currentUser?.role && currentUser.role.includes('Admin'));
 
   // Notification permission & Global Realtime listener for NEW INCIDENTS
   useEffect(() => {
@@ -63,6 +65,10 @@ const App: React.FC = () => {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'incidents' }, (payload) => {
         console.log('App: REALTIME INCIDENT DETECTED!', payload);
         const newInc = payload.new as any;
+        
+        // Solo para administradores: notificación global y sirena.
+        // Los usuarios móviles reciben el aviso mediante Web Push asíncrono
+        if (!isAdmin) return;
 
         // Trigger Browser Notification
         if (Notification.permission === 'granted') {
@@ -165,9 +171,6 @@ const App: React.FC = () => {
   }
 
   // Si es móvil y no es el administrador, forzar la vista de intervención
-  const isMobile = window.innerWidth < 1024;
-  const isAdmin = currentUser.username === '112112' || (currentUser.role && currentUser.role.includes('Admin'));
-
   if (!isAdmin && isMobile) {
     return <MobileDashboard currentUser={currentUser} onSendMessage={addGlobalMessage} />;
   }

@@ -281,6 +281,8 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
         attribution: '© OpenStreetMap contributors'
       }).addTo(mapRef.current);
     }
+    
+    // Si hay un incidente asignado, pintar o actualizar marcador
     if (assignedIncident && mapRef.current) {
       if (markerRef.current) markerRef.current.remove();
       const icon = L.divIcon({
@@ -299,6 +301,11 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
           .addTo(mapRef.current);
         mapRef.current.flyTo(assignedIncident.coords, 18);
       }
+    } 
+    // Si no hay incidente asignado o se acaba de cerrar, eliminar el marcador si existe
+    else if (!assignedIncident && markerRef.current) {
+      markerRef.current.remove();
+      markerRef.current = null;
     }
   }, [assignedIncident]);
 
