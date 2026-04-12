@@ -53,7 +53,8 @@ const Config: React.FC = () => {
               { icon: 'settings', label: 'Ajustes Generales' },
               { icon: 'event_note', label: 'Evento Especial' },
               { icon: 'map', label: 'Geofencing' },
-              { icon: 'database', label: 'Base de Datos' }
+              { icon: 'database', label: 'Base de Datos' },
+              { icon: 'bug_report', label: 'Depuración' }
             ].map(m => (
               <button
                 key={m.label}
@@ -97,7 +98,64 @@ const Config: React.FC = () => {
               Restablecer
             </button>
           </div>
+           {activeTab === 'Depuración' && (
+            <div className="bg-card-dark rounded-3xl border border-red-600/30 p-8 space-y-8 animate-in zoom-in duration-300">
+               <div className="flex items-center gap-6">
+                  <div className="size-16 rounded-[24px] bg-red-600/20 flex items-center justify-center text-red-500 shadow-inner">
+                    <span className="material-symbols-outlined text-4xl">cleaning_services</span>
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-black text-white uppercase italic tracking-tighter">Limpieza de Emergencia</h2>
+                    <p className="text-red-500/60 text-[10px] font-black uppercase tracking-widest">Restablecimiento forzado de Memoria y Caché</p>
+                  </div>
+               </div>
 
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  <div className="bg-white/5 p-8 rounded-[32px] border border-white/5 space-y-4">
+                     <h3 className="text-white font-black uppercase text-sm italic">¿Cuándo usar esto?</h3>
+                     <ul className="space-y-3">
+                        <li className="flex gap-3 text-[11px] text-[#92adc9] font-medium leading-relaxed">
+                           <span className="text-red-500">●</span> La App no carga o se queda en blanco.
+                        </li>
+                        <li className="flex gap-3 text-[11px] text-[#92adc9] font-medium leading-relaxed">
+                           <span className="text-red-500">●</span> No recibes notificaciones tras varios intentos.
+                        </li>
+                     </ul>
+                  </div>
+
+                  <div className="bg-white/5 p-8 rounded-[32px] border border-white/5 flex flex-col justify-center items-center text-center space-y-6">
+                     <span className="material-symbols-outlined text-5xl text-[#92adc9]/20">history</span>
+                     <p className="text-[10px] font-black text-[#92adc9] uppercase tracking-widest max-w-[200px]">
+                        Esta acción purgará archivos locales y reiniciará la sesión.
+                     </p>
+                  </div>
+               </div>
+
+               <div className="pt-4">
+                  <button 
+                    onClick={async () => {
+                      if (confirm("⚠️ ¿BORRAR TODO Y REINICIAR?")) {
+                        localStorage.clear();
+                        sessionStorage.clear();
+                        if ('serviceWorker' in navigator) {
+                          const regs = await navigator.serviceWorker.getRegistrations();
+                          for (const r of regs) await r.unregister();
+                        }
+                        if ('caches' in window) {
+                          const keys = await caches.keys();
+                          for (const k of keys) await caches.delete(k);
+                        }
+                        window.location.href = "/";
+                      }
+                    }}
+                    className="w-full h-24 bg-red-600 text-white rounded-[32px] font-black uppercase text-sm shadow-[0_10px_30px_rgba(220,38,38,0.3)] border-b-8 border-black/30 hover:brightness-110 active:border-b-0 active:translate-y-2 transition-all flex items-center justify-center gap-4"
+                  >
+                    <span className="material-symbols-outlined text-3xl">restart_alt</span>
+                    FORZAR REINICIO DE LA APP
+                  </button>
+               </div>
+            </div>
+           )}
 
           {activeTab === 'Evento Especial' && (
             <section className="bg-card-dark rounded-2xl border border-border-dark p-6 space-y-6 shadow-sm">
