@@ -69,6 +69,7 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
     }
   };
 
+  useEffect(() => {
     const fetchTeams = async () => {
       const { data } = await supabase.from('teams').select('*');
       if (data) setTeams(data);

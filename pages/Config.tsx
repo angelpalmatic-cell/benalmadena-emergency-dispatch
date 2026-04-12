@@ -177,7 +177,7 @@ const Config: React.FC = () => {
                      <p className="text-white font-bold text-sm">¿Cómo habilitar las nuevas funciones?</p>
                      <p className="text-[#92adc9] text-[11px] mt-1 leading-relaxed">
                        Para activar los <b>Equipos</b> y las <b>Carreteras Cortadas</b>, necesitamos ejecutar una pequeña instrucción en el servidor. 
-                       Por seguridad, necesitas tu <b>SERVICE_ROLE_KEY</b> (la clave secreta que encuentras en Supabase > Settings > API).
+                       Por seguridad, necesitas tu <b>SERVICE_ROLE_KEY</b> (la clave secreta que encuentras en Supabase &gt; Settings &gt; API).
                      </p>
                    </div>
                  </div>
