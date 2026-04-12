@@ -30,6 +30,8 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   const [isAddingClosure, setIsAddingClosure] = useState(false);
   const [mapSearchQuery, setMapSearchQuery] = useState('');
   const [routeOrigin, setRouteOrigin] = useState<[number, number]>([36.591, -4.515]);
+  const [showRoute, setShowRoute] = useState(false);
+  const [debugLog, setDebugLog] = useState<string[]>([]);
   const routingControlRef = useRef<any>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -177,31 +179,38 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
          routingControlRef.current = null;
       }
 
-      routingControlRef.current = (L as any).Routing.control({
-        waypoints: [
-          L.latLng(routeOrigin[0], routeOrigin[1]),
-          L.latLng(selectedIncident.coords[0], selectedIncident.coords[1])
-        ],
-        lineOptions: {
-          styles: [{ color: '#137fec', weight: 8, opacity: 0.9 }]
-        },
-        createMarker: (i: number, wp: any) => {
-            return L.marker(wp.latLng, {
-              draggable: true,
-              icon: L.divIcon({
-                className: 'custom-div-icon',
-                html: `<div class="size-8 ${i === 0 ? 'bg-green-500' : 'bg-red-500'} rounded-full border-4 border-white shadow-2xl flex items-center justify-center"><span class="material-symbols-outlined text-white text-sm">${i === 0 ? 'panning_alt' : 'location_on'}</span></div>`,
-                iconSize: [32, 32],
-                iconAnchor: [16, 32]
-              })
-            }).on('dragend', (e: any) => {
-               if (i === 0) setRouteOrigin([e.target.getLatLng().lat, e.target.getLatLng().lng]);
-            });
-        },
-        show: false
-      }).addTo(mapRef.current!);
+      if (showRoute) {
+        routingControlRef.current = (L as any).Routing.control({
+          waypoints: [
+            L.latLng(routeOrigin[0], routeOrigin[1]),
+            L.latLng(selectedIncident.coords[0], selectedIncident.coords[1])
+          ],
+          lineOptions: {
+            styles: [{ color: '#137fec', weight: 8, opacity: 0.9 }]
+          },
+          createMarker: (i: number, wp: any) => {
+              return L.marker(wp.latLng, {
+                draggable: true,
+                icon: L.divIcon({
+                  className: 'custom-div-icon',
+                  html: `<div class="size-8 ${i === 0 ? 'bg-green-500' : 'bg-red-500'} rounded-full border-4 border-white shadow-2xl flex items-center justify-center"><span class="material-symbols-outlined text-white text-sm">${i === 0 ? 'panning_alt' : 'location_on'}</span></div>`,
+                  iconSize: [32, 32],
+                  iconAnchor: [16, 32]
+                })
+              }).on('dragend', (e: any) => {
+                 if (i === 0) setRouteOrigin([e.target.getLatLng().lat, e.target.getLatLng().lng]);
+              });
+          },
+          show: false
+        }).addTo(mapRef.current!);
+      }
+    } else {
+        if (routingControlRef.current && mapRef.current) {
+            mapRef.current.removeControl(routingControlRef.current);
+            routingControlRef.current = null;
+        }
     }
-  }, [incidents, selectedIncidentId, activeStaff, roadClosures, routeOrigin]);
+  }, [incidents, selectedIncidentId, activeStaff, roadClosures, routeOrigin, showRoute]);
 
   const handleMapSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -494,6 +503,26 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
                 {isAddingClosure ? 'MARCANDO CORTE...' : 'Cerrar Carretera'}
               </button>
            </div>
+
+           {/* Closures List Overlay */}
+           {roadClosures.length > 0 && !isAddingClosure && (
+              <div className="absolute top-24 left-6 z-[1000] bg-card-dark/90 backdrop-blur-md p-4 rounded-3xl border border-white/10 w-64 max-h-60 overflow-y-auto custom-scrollbar shadow-3xl">
+                 <p className="text-[9px] font-black text-primary uppercase tracking-widest mb-3">Carreteras Cortadas</p>
+                 <div className="space-y-2">
+                    {roadClosures.map(c => (
+                       <div key={c.id} className="flex items-center justify-between gap-3 bg-white/5 p-2 rounded-xl">
+                          <span className="text-[10px] font-bold text-white truncate">{c.name}</span>
+                          <button onClick={async () => {
+                            await supabase.from('road_closures').delete().eq('id', c.id);
+                            setRoadClosures(prev => prev.filter(item => item.id !== c.id));
+                          }} className="size-6 bg-red-600/10 text-red-500 rounded-lg flex items-center justify-center hover:bg-red-600 hover:text-white transition-all">
+                             <span className="material-symbols-outlined text-[14px]">delete</span>
+                          </button>
+                       </div>
+                    ))}
+                 </div>
+              </div>
+           )}
         </div>
         <div className="h-72 bg-background-dark/95 border-t border-border-dark flex flex-col shadow-2xl backdrop-blur-md z-10">
           <div className="flex-1 p-6 overflow-y-auto space-y-3 custom-scrollbar">
@@ -652,7 +681,27 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
               <div className="lg:col-span-3 space-y-8">
                 <div className="space-y-4">
                   <h4 className="text-[10px] font-black text-primary uppercase tracking-[0.3em] border-l-2 border-primary pl-4">Información del Aviso</h4>
-                  <div className="bg-white/5 p-6 rounded-[32px] border border-white/5 space-y-4 shadow-inner">
+                  <div className="bg-white/5 border border-white/5 p-6 rounded-3xl space-y-4">
+                    <h4 className="text-[10px] font-black text-primary uppercase tracking-[0.2em] mb-4">Herramientas de Respuesta</h4>
+                    <div className="flex gap-4">
+                      <button 
+                        onClick={() => setShowRoute(!showRoute)}
+                        className={`flex-1 h-14 rounded-2xl font-black uppercase text-[10px] flex items-center justify-center gap-2 border-2 transition-all ${showRoute ? 'bg-primary border-primary text-white shadow-lg' : 'bg-transparent border-white/10 text-[#92adc9] hover:border-primary/50'}`}
+                      >
+                        <span className="material-symbols-outlined text-sm">{showRoute ? 'directions_off' : 'directions'}</span>
+                        {showRoute ? 'Ocultar Ruta' : 'Trazar Ruta'}
+                      </button>
+                      <a 
+                        href={`https://www.google.com/maps/dir/?api=1&destination=${selectedIncident.coords[0]},${selectedIncident.coords[1]}`} 
+                        target="_blank" 
+                        className="flex-1 h-14 bg-white/5 border border-white/10 rounded-2xl font-black uppercase text-[10px] flex items-center justify-center gap-2 text-[#92adc9] hover:bg-white/10 hover:text-white transition-all"
+                      >
+                        <span className="material-symbols-outlined text-sm">open_in_new</span> Google Maps
+                      </a>
+                    </div>
+                  </div>
+
+                  <div className="bg-black/20 p-6 rounded-3xl border border-white/5 space-y-4 shadow-inner">
                     <div>
                       <p className="text-[10px] text-[#92adc9] font-black uppercase mb-1">Ubicación</p>
                       <p className="text-lg text-white font-bold leading-tight">{selectedIncident.location}</p>

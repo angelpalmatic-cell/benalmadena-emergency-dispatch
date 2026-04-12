@@ -633,16 +633,7 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
                       {statusMessage}
                     </div>
                   )}
-
-                  <div className="bg-black/40 p-4 rounded-2xl border border-white/5 space-y-2">
-                     <div className="flex justify-between items-center">
-                        <p className="text-[9px] font-black text-[#92adc9] uppercase tracking-widest">Estado GPS:</p>
-                        <div className="flex items-center gap-2">
-                           <div className={`size-2 rounded-full ${gpsDebug.includes('ON') || gpsDebug.includes('HEARTBEAT') ? 'bg-green-500' : 'bg-red-500'} animate-pulse`}></div>
-                           <span className="text-[10px] font-black text-white">{gpsDebug}</span>
-                        </div>
-                     </div>
-                  </div><span className="material-symbols-outlined text-sm">info</span>
+                  <span className="material-symbols-outlined text-sm">info</span>
                   Ver Detalles
                 </button>
               )}
@@ -726,6 +717,14 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
             </div>
 
             <div className="p-8 space-y-6 max-h-[60vh] overflow-y-auto custom-scrollbar">
+              <div className="bg-primary/5 border border-primary/20 p-4 rounded-3xl flex items-center justify-between shadow-inner">
+                 <div className="flex items-center gap-3">
+                    <div className={`size-3 rounded-full ${gpsDebug.includes('ERROR') ? 'bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.5)]' : 'bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.5)]'} animate-pulse`}></div>
+                    <p className="text-[10px] font-black text-[#92adc9] uppercase tracking-widest">Estado GPS:</p>
+                 </div>
+                 <p className="text-[11px] font-black text-white italic tracking-tighter">{gpsDebug}</p>
+              </div>
+
               <div className="space-y-1">
                 <p className="text-[9px] font-black text-[#92adc9] uppercase tracking-[0.2em] ml-1">Tipo de Intervención</p>
                 <p className="text-white font-black text-xl uppercase italic leading-tight">{assignedIncident.type}</p>
