@@ -36,9 +36,63 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   const chatEndRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersRef = useRef<{ [key: string]: L.Marker }>({});
-
   const [contextMenu, setContextMenu] = useState<{ x: number, y: number, latlng: L.LatLng } | null>(null);
+  const [routingActive, setRoutingActive] = useState(false);
+  const [routeInfo, setRouteInfo] = useState({ distance: '0km', duration: '0 min' });
+  const [openNewIncident, setOpenNewIncident] = useState(false);
+  const [incidentCoords, setIncidentCoords] = useState<[number, number] | null>(null);
 
+  const activeStaff = useMemo(() => staff.filter(s => s.status !== 'OFF'), [staff]);
+
+  const fetchRoadClosures = async () => {
+    const { data } = await supabase.from('road_closures').select('*');
+    if (data) setRoadClosures(data);
+  };
+
+
+  const selectedIncident = useMemo(() => incidents.find(i => i.id === selectedIncidentId), [incidents, selectedIncidentId]);
+
+  const handleMapSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mapSearchQuery) return;
+    
+    try {
+      const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(mapSearchQuery + ', Benalmádena')}`);
+      const data = await resp.json();
+      if (data && data.length > 0) {
+        const { lat, lon, display_name } = data[0];
+        const c: [number, number] = [parseFloat(lat), parseFloat(lon)];
+        mapRef.current?.setView(c, 18);
+        
+        if (isAddingClosure) {
+           // Overpass for detailed path
+           try {
+             const overpassQuery = `[out:json];way(around:50,${lat},${lon})[highway];out geom;`;
+             const ovResp = await fetch(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(overpassQuery)}`);
+             const ovData = await ovResp.json();
+             if (ovData.elements && ovData.elements[0]) {
+                const combinedPath = ovData.elements[0].geometry.map((g: any) => [g.lat, g.lon]);
+                const streetName = ovData.elements[0].tags.name || mapSearchQuery;
+                
+                if (confirm(`He encontrado la ${streetName}. ¿Deseas marcarla como calle CERRADA permanentemente?`)) {
+                   const { error: insErr } = await supabase.from('road_closures').insert({
+                      name: streetName,
+                      coords: c,
+                      path: combinedPath
+                   });
+                   if (insErr) alert("Error DB: " + insErr.message);
+                   else {
+                      fetchRoadClosures();
+                      setIsAddingClosure(false);
+                      setMapSearchQuery('');
+                   }
+                }
+             }
+           } catch(e) { console.error("Overpass fail", e); }
+        }
+      }
+    } catch(e) { alert("Error de búsqueda"); }
+  };
 
   const fetchIncidents = async () => {
     const { data } = await supabase
@@ -58,6 +112,23 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
         closedAt: d.closed_at
       }));
       setIncidents(mapped);
+    }
+  };
+
+  const handleAddClosure = async (latlng: L.LatLng) => {
+    const name = prompt("Nombre de la calle/zona cortada:");
+    if (!name) return;
+    
+    const { error } = await supabase.from('road_closures').insert({
+       name,
+       coords: [latlng.lat, latlng.lng],
+       path: [] // Manual markers don't have detailed path usually, or we can add it later
+    });
+    
+    if (error) alert("Error: " + error.message);
+    else {
+       fetchRoadClosures();
+       setIsAddingClosure(false);
     }
   };
 
@@ -353,6 +424,22 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
       // Refresh local state immediately for responsiveness
       fetchIncidents();
       fetchStaff();
+    }
+  };
+
+  const handleDispatchPerson = async (personId: string) => {
+    if (!selectedIncidentId) return;
+    const currentInc = incidents.find(i => i.id === selectedIncidentId);
+    if (!currentInc) return;
+    
+    const { error } = await supabase.from('incidents').update({
+       assigned_personnel: [...(currentInc.assignedPersonnel || []), personId]
+    }).eq('id', selectedIncidentId);
+    
+    if (!error) {
+       await supabase.from('staff').update({ status: 'EN_CAMINO' }).eq('id', personId);
+       fetchIncidents();
+       fetchStaff();
     }
   };
 

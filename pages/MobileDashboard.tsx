@@ -29,6 +29,8 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   const [pushStatus, setPushStatus] = useState<'IDLE' | 'REGISTERING' | 'ACTIVE' | 'ERROR'>('IDLE');
   const [gpsDebug, setGpsDebug] = useState<string>('Buscando satélites...');
   const [gpsTesting, setGpsTesting] = useState(false);
+  const [userCoords, setUserCoords] = useState<[number, number]>(currentUser.lastCoords || [36.591, -4.515]);
+
 
   const testGps = async () => {
     setGpsTesting(true);
