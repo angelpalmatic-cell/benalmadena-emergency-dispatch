@@ -169,6 +169,12 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
         iconAnchor: [16, 16]
       });
       L.marker(closure.coords, { icon: closureIcon }).addTo(mapRef.current!).bindPopup(`<b>CORTE:</b> ${closure.name}`);
+      
+      if (closure.path && closure.path.length > 0) {
+        L.polyline(closure.path, { color: 'red', weight: 8, opacity: 0.6, dashArray: '10, 10' })
+          .addTo(mapRef.current!)
+          .bindPopup(`CALLE CORTADA: ${closure.name}`);
+      }
     });
 
     if (selectedIncident && mapRef.current && selectedIncident.coords) {
@@ -236,12 +242,28 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
              const overpassData = await overpassRes.json();
              
              if (overpassData.elements && overpassData.elements.length > 0) {
+                const combinedPath: [number, number][] = [];
                 overpassData.elements.forEach((el: any) => {
                   if (el.geometry) {
                     const polyCoords = el.geometry.map((g: any) => [g.lat, g.lon]);
+                    combinedPath.push(...polyCoords);
                     L.polyline(polyCoords, { color: 'red', weight: 12, opacity: 0.8 }).addTo(mapRef.current!).bindPopup(`CALLE: ${streetName}`);
                   }
                 });
+
+                if (confirm(`He encontrado la ${streetName}. ¿Deseas marcarla como calle CERRADA permanentemente en el sistema?`)) {
+                   const { error: insErr } = await supabase.from('road_closures').insert({
+                      name: `${streetName}`,
+                      coords: c,
+                      path: combinedPath
+                   });
+                   if (insErr) {
+                      alert("Error al guardar en DB: " + insErr.message);
+                   } else {
+                      fetchRoadClosures();
+                      alert("Calle cerrada y guardada.");
+                   }
+                }
              }
            }
         } catch(ovErr) { console.warn('Overpass failed', ovErr); }
@@ -253,7 +275,7 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
           iconSize: [80, 80],
           iconAnchor: [40, 40]
         });
-        L.marker(c, { icon: highlightIcon }).addTo(mapRef.current!).on('click', (e) => (e.target as L.Marker).remove());
+        L.marker(c, { icon: highlightIcon }).addTo(mapRef.current!);
       }
     } catch(e) { console.error(e); }
   };

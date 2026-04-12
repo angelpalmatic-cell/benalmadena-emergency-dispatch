@@ -28,6 +28,23 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   const [needsPermission, setNeedsPermission] = useState(false);
   const [pushStatus, setPushStatus] = useState<'IDLE' | 'REGISTERING' | 'ACTIVE' | 'ERROR'>('IDLE');
   const [gpsDebug, setGpsDebug] = useState<string>('Esperando señal...');
+  const [gpsTesting, setGpsTesting] = useState(false);
+
+  const testGps = async () => {
+    setGpsTesting(true);
+    setGpsDebug('Probando conexión DB...');
+    try {
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const { latitude, longitude } = pos.coords;
+        const { error } = await supabase.from('staff').update({ lastCoords: [latitude, longitude] }).eq('id', currentUser.id);
+        if (error) throw error;
+        setGpsDebug('✓ GPS Conectado y Guardado');
+      }, (err) => setGpsDebug(`Error Local: ${err.message}`));
+    } catch(e: any) {
+      setGpsDebug(`Error DB: ${e.message}`);
+    }
+    setGpsTesting(false);
+  };
   const [showDiagnosticModal, setShowDiagnosticModal] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [debugEndpoint, setDebugEndpoint] = useState<string>('');
@@ -573,6 +590,20 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
             <span className="material-symbols-outlined text-white">call</span>
           </button>
         </div>
+      </div>
+
+      {/* GPS Status Indicator ALWAYS VISIBLE */}
+      <div className="bg-primary/10 border-b border-primary/20 p-3 flex justify-between items-center px-6 z-20">
+         <div className="flex items-center gap-3">
+            <div className={`size-2.5 rounded-full ${gpsDebug.includes('ERROR') ? 'bg-red-500' : 'bg-green-500'} animate-pulse shadow-[0_0_10px_rgba(34,197,94,0.3)]`}></div>
+            <p className="text-[9px] font-black text-[#92adc9] uppercase tracking-widest">Localización Activa</p>
+         </div>
+         <div className="flex items-center gap-3">
+            <p className="text-[10px] font-black text-white italic truncate max-w-[150px]">{gpsDebug}</p>
+            <button onClick={testGps} disabled={gpsTesting} className="size-8 bg-white/5 rounded-lg flex items-center justify-center border border-white/10 active:scale-90 transition-all">
+               <span className="material-symbols-outlined text-primary text-sm">{gpsTesting ? 'progress_activity' : 'satellite_alt'}</span>
+            </button>
+         </div>
       </div>
 
       <div id="mobile-map" className="flex-1 z-0"></div>
