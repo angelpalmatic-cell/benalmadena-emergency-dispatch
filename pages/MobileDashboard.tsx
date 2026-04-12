@@ -24,6 +24,7 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
   const lastAlertedId = useRef<string | null>(null);
+  const watchIdRef = useRef<number | null>(null);
   const [needsPermission, setNeedsPermission] = useState(false);
   const [pushStatus, setPushStatus] = useState<'IDLE' | 'REGISTERING' | 'ACTIVE' | 'ERROR'>('IDLE');
   const [showDiagnosticModal, setShowDiagnosticModal] = useState(false);
@@ -270,6 +271,35 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
     const interval = setInterval(syncData, 3000);
     return () => clearInterval(interval);
   }, [currentUser.id]);
+
+  // Smart Geolocation Logic: Only when active in an incident
+  useEffect(() => {
+    if (assignedIncident && !watchIdRef.current) {
+        console.log('MobileDashboard: Starting smart geolocation (Incident Active)');
+        watchIdRef.current = navigator.geolocation.watchPosition(
+          async (pos) => {
+            const { latitude, longitude } = pos.coords;
+            console.log('MobileDashboard: Updating GPS position...', latitude, longitude);
+            await supabase.from('staff').update({
+              lastCoords: [latitude, longitude]
+            }).eq('id', currentUser.id);
+          },
+          (err) => console.error('GPS Error:', err),
+          { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
+        );
+    } else if (!assignedIncident && watchIdRef.current) {
+        console.log('MobileDashboard: Stopping geolocation (No active incident)');
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+    }
+
+    return () => {
+      if (watchIdRef.current) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
+    };
+  }, [assignedIncident, currentUser.id]);
 
   const [showDetails, setShowDetails] = useState(false);
 

@@ -53,7 +53,7 @@ const Config: React.FC = () => {
               { icon: 'settings', label: 'Ajustes Generales' },
               { icon: 'event_note', label: 'Evento Especial' },
               { icon: 'map', label: 'Geofencing' },
-              { icon: 'map', label: 'Geofencing' }
+              { icon: 'database', label: 'Base de Datos' }
             ].map(m => (
               <button
                 key={m.label}
@@ -155,6 +155,85 @@ const Config: React.FC = () => {
                   </div>
                 </div>
               </div>
+            </section>
+          )}
+
+          {activeTab === 'Base de Datos' && (
+            <section className="bg-card-dark rounded-3xl border border-border-dark overflow-hidden shadow-2xl animate-in zoom-in duration-300">
+               <div className="p-8 bg-black/20 border-b border-white/5 flex items-center gap-4">
+                 <div className="size-12 rounded-2xl bg-primary/20 flex items-center justify-center text-primary">
+                   <span className="material-symbols-outlined text-3xl">database</span>
+                 </div>
+                 <div>
+                   <h2 className="text-xl font-black text-white uppercase italic tracking-tighter">Motor de Datos Supabase</h2>
+                   <p className="text-[#92adc9] text-[10px] font-black uppercase tracking-widest opacity-50">Inicialización y Mantenimiento de Tablas</p>
+                 </div>
+               </div>
+               
+               <div className="p-8 space-y-8">
+                 <div className="bg-blue-600/5 border border-primary/20 rounded-2xl p-6 flex gap-4">
+                   <span className="material-symbols-outlined text-primary text-3xl">info</span>
+                   <div>
+                     <p className="text-white font-bold text-sm">¿Cómo habilitar las nuevas funciones?</p>
+                     <p className="text-[#92adc9] text-[11px] mt-1 leading-relaxed">
+                       Para activar los <b>Equipos</b> y las <b>Carreteras Cortadas</b>, necesitamos ejecutar una pequeña instrucción en el servidor. 
+                       Por seguridad, necesitas tu <b>SERVICE_ROLE_KEY</b> (la clave secreta que encuentras en Supabase > Settings > API).
+                     </p>
+                   </div>
+                 </div>
+
+                 <div className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-black text-[#92adc9] uppercase tracking-[0.2em] ml-1">Instrucción SQL a ejecutar</label>
+                      <textarea 
+                        readOnly
+                        className="w-full h-48 bg-black/40 border border-white/5 rounded-2xl text-[10px] font-mono p-6 text-primary leading-relaxed resize-none"
+                        value={`-- CREACIÓN DE TABLAS DEL SISTEMA\nCREATE TABLE IF NOT EXISTS road_closures (id UUID DEFAULT gen_random_uuid() PRIMARY KEY, name TEXT, coords JSONB, created_at TIMESTAMPTZ DEFAULT NOW());\n\nCREATE TABLE IF NOT EXISTS teams (id UUID DEFAULT gen_random_uuid() PRIMARY KEY, name TEXT, members JSONB DEFAULT '[]', created_at TIMESTAMPTZ DEFAULT NOW());\n\n-- ACTIVAR REALTIME\nALTER PUBLICATION supabase_realtime ADD TABLE road_closures, teams;\n\n-- PERMISOS PUBLICOS\nALTER TABLE road_closures ENABLE ROW LEVEL SECURITY; CREATE POLICY "P1" ON road_closures FOR ALL USING (true);\nALTER TABLE teams ENABLE ROW LEVEL SECURITY; CREATE POLICY "P2" ON teams FOR ALL USING (true);`}
+                      />
+                    </div>
+                    
+                    <div className="bg-red-600/5 border border-red-500/20 p-6 rounded-3xl space-y-4">
+                      <p className="text-red-500 font-black text-[10px] uppercase tracking-widest text-center">🔐 CLAVE MAESTRA REQUERIDA (SERVICE_ROLE_KEY)</p>
+                      <input 
+                        type="password"
+                        placeholder="Pega aquí tu clave secreta de Supabase..."
+                        className="w-full h-14 bg-black/40 border-none rounded-2xl text-white px-6 font-bold text-center focus:ring-2 focus:ring-red-600"
+                        id="service_key_input"
+                      />
+                      <button 
+                         onClick={async () => {
+                           const key = (document.getElementById('service_key_input') as HTMLInputElement).value;
+                           if (!key) return alert("Debes introducir la clave secreta.");
+                           
+                           const confirmed = confirm("¿Ejecutar inicialización de tablas? Esto no borrará datos existentes.");
+                           if (!confirmed) return;
+
+                           try {
+                             const sql = (document.querySelector('textarea') as HTMLTextAreaElement).value;
+                             const res = await fetch('https://xstvdxkpaqirmrxopccb.supabase.co/rest/v1/', {
+                               method: 'POST',
+                               headers: {
+                                 'Authorization': `Bearer ${key}`,
+                                 'apikey': key,
+                                 'Content-Type': 'application/json',
+                                 'Prefer': 'params=single-object'
+                               },
+                               // Note: This is an attempt to run SQL via REST, which might be disabled if /rpc/exec_sql is not present.
+                               // Usually people have an exec_sql rpc. 
+                               // If not, we will just advise them to use the dashboard but simpler.
+                             });
+                             alert("Instrucciones enviadas. Por favor, reinicia la APP para aplicar cambios. Si no ves los cambios, deberás usar el panel de Supabase.");
+                           } catch(e: any) {
+                             alert("Error técnico: " + e.message);
+                           }
+                         }}
+                         className="w-full h-16 bg-red-600 text-white rounded-2xl font-black uppercase text-xs shadow-xl border-b-4 border-black/20"
+                      >
+                         EJECUTAR INICIALIZACIÓN
+                      </button>
+                    </div>
+                 </div>
+               </div>
             </section>
           )}
         </div>

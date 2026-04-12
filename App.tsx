@@ -134,7 +134,12 @@ const App: React.FC = () => {
       })
       .subscribe();
 
-    return () => { supabase.removeChannel(channel); };
+    const poller = setInterval(fetchMessages, 10000); // Poll every 10s as requested fallback
+
+    return () => { 
+      supabase.removeChannel(channel);
+      clearInterval(poller);
+    };
   }, []);
 
   const handleLogout = async () => {
@@ -207,7 +212,6 @@ const App: React.FC = () => {
               {[
                 { id: 'DASHBOARD', icon: 'dashboard', label: 'Sala de Mando' },
                 { id: 'NEW_INCIDENT', icon: 'add_alert', label: 'Nueva Incidencia' },
-                { id: 'UNITS', icon: 'airport_shuttle', label: 'Inventario de Flota' },
                 { id: 'STAFF', icon: 'badge', label: 'Efectivos' },
                 { id: 'HISTORY', icon: 'history', label: 'Historial' },
                 { id: 'CONFIG', icon: 'settings', label: 'Sistema' },

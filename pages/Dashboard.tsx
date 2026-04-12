@@ -3,6 +3,8 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import L from 'leaflet';
 import { View, Incident, ChatMessage, Personnel, Department } from '../types';
 import { supabase } from '../lib/supabase';
+import 'leaflet-routing-machine';
+import 'leaflet-routing-machine/dist/leaflet-routing-machine.css';
 
 interface DashboardProps {
   setCurrentView: (view: View) => void;
@@ -22,6 +24,12 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   const [closureFeedback, setClosureFeedback] = useState('');
 
   const [currentMessage, setCurrentMessage] = useState('');
+  const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
+  const [teams, setTeams] = useState<any[]>([]);
+  const [roadClosures, setRoadClosures] = useState<any[]>([]);
+  const [isAddingClosure, setIsAddingClosure] = useState(false);
+  const [mapSearchQuery, setMapSearchQuery] = useState('');
+  const routingControlRef = useRef<any>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersRef = useRef<{ [key: string]: L.Marker }>({});
@@ -61,12 +69,25 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
     }
   };
 
-  useEffect(() => {
+    const fetchTeams = async () => {
+      const { data } = await supabase.from('teams').select('*');
+      if (data) setTeams(data);
+    };
+
+    const fetchRoadClosures = async () => {
+      const { data } = await supabase.from('road_closures').select('*');
+      if (data) setRoadClosures(data);
+    };
+
     fetchIncidents();
     fetchStaff();
+    fetchTeams();
+    fetchRoadClosures();
     const poller = setInterval(() => {
       fetchIncidents();
       fetchStaff();
+      fetchTeams();
+      fetchRoadClosures();
     }, 5000); // Poll every 5s
     return () => clearInterval(poller);
   }, []);
@@ -89,7 +110,12 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
       mapRef.current.on('contextmenu', (e: L.LeafletMouseEvent) => {
         setContextMenu({ x: e.containerPoint.x, y: e.containerPoint.y, latlng: e.latlng });
       });
-      mapRef.current.on('click', () => setContextMenu(null));
+      mapRef.current.on('click', (e: L.LeafletMouseEvent) => {
+        setContextMenu(null);
+        if (isAddingClosure) {
+            handleAddClosure(e.latlng);
+        }
+      });
       mapRef.current.on('dragstart', () => setContextMenu(null));
     }
 
@@ -129,10 +155,114 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
       }
     });
 
+    // Render Closures
+    roadClosures.forEach(closure => {
+      const closureIcon = L.divIcon({
+        className: 'custom-div-icon',
+        html: `<div class="size-10 bg-red-900/60 rounded-full border-2 border-red-500 flex items-center justify-center shadow-xl rotate-45">
+                <span class="material-symbols-outlined text-red-500 text-lg">close</span>
+               </div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+      L.marker(closure.coords, { icon: closureIcon }).addTo(mapRef.current!).bindPopup(`<b>CARRETERA CORTADA:</b><br>${closure.name}<br><button class="text-xs text-red-500 mt-2 font-bold" onclick="window._deleteClosure('${closure.id}')">Eliminar Corte</button>`);
+    });
+
+    (window as any)._deleteClosure = async (id: string) => {
+      await supabase.from('road_closures').delete().eq('id', id);
+      fetchRoadClosures();
+    };
+
     if (selectedIncident && mapRef.current && selectedIncident.coords) {
       mapRef.current.flyTo(selectedIncident.coords, 16);
+      
+      // Update Routing (Intelligent)
+      if (routingControlRef.current) {
+         mapRef.current.removeControl(routingControlRef.current);
+         routingControlRef.current = null;
+      }
+
+      // If we have a selected incident, calculate route from Benalmadena center (or last known dispatcher loc)
+      // For now, let's assume a fixed base for the route (e.g. Police HQ)
+      const baseLoc: [number, number] = [36.591, -4.515]; 
+      
+      routingControlRef.current = (L as any).Routing.control({
+        waypoints: [
+          L.latLng(baseLoc[0], baseLoc[1]),
+          L.latLng(selectedIncident.coords[0], selectedIncident.coords[1])
+        ],
+        lineOptions: {
+          styles: [{ color: '#137fec', weight: 6, opacity: 0.8 }]
+        },
+        createMarker: () => null, // No markers for routing points
+        addWaypoints: false,
+        draggableWaypoints: false,
+        fitSelectedRoutes: false,
+        show: false // Hide the instruction panel
+      }).addTo(mapRef.current!);
     }
-  }, [incidents, selectedIncidentId, activeStaff]);
+  }, [incidents, selectedIncidentId, activeStaff, roadClosures]);
+
+  const handleMapSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (mapSearchQuery.length < 3) return;
+    
+    try {
+      const queryText = mapSearchQuery.toLowerCase().includes('benalmádena') ? mapSearchQuery : `${mapSearchQuery}, Benalmádena`;
+      const response = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(queryText)}&limit=1`);
+      const data = await response.json();
+      
+      if (data && data.features && data.features.length > 0) {
+        const feat = data.features[0];
+        const c: [number, number] = [feat.geometry.coordinates[1], feat.geometry.coordinates[0]];
+        mapRef.current?.flyTo(c, 18);
+        
+        // --- OVERPASS API: Paint Street Red ---
+        try {
+           const streetName = feat.properties.street || feat.properties.name;
+           if (streetName) {
+             const overpassQuery = `[out:json];way["name"="${streetName}"]["addr:city"="Benalmádena"];out geom;`;
+             const overpassRes = await fetch(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(overpassQuery)}`);
+             const overpassData = await overpassRes.json();
+             
+             if (overpassData.elements && overpassData.elements.length > 0) {
+                overpassData.elements.forEach((el: any) => {
+                  if (el.geometry) {
+                    const polyCoords = el.geometry.map((g: any) => [g.lat, g.lon]);
+                    L.polyline(polyCoords, { color: 'red', weight: 10, opacity: 0.6 })
+                      .addTo(mapRef.current!)
+                      .bindPopup(`CALLE: ${streetName}`)
+                      .on('click', (e) => (e.target as L.Polyline).remove());
+                  }
+                });
+             }
+           }
+        } catch(ovErr) { console.warn('Overpass failed', ovErr); }
+        // ----------------------------------------
+
+        const highlightIcon = L.divIcon({
+          className: 'custom-div-icon',
+          html: `<div class="size-20 bg-red-600/20 rounded-full border-4 border-red-600 animate-ping"></div>`,
+          iconSize: [80, 80],
+          iconAnchor: [40, 40]
+        });
+        L.marker(c, { icon: highlightIcon }).addTo(mapRef.current!).on('click', (e) => (e.target as L.Marker).remove());
+      }
+    } catch(e) { console.error(e); }
+  };
+
+  const handleAddClosure = async (latlng: L.LatLng) => {
+    if (!isAddingClosure) return;
+    const name = prompt("Nombre o descripción del corte de carretera:");
+    if (!name) return;
+    
+    await supabase.from('road_closures').insert({
+      name,
+      coords: [latlng.lat, latlng.lng]
+    });
+    setIsAddingClosure(false);
+    fetchRoadClosures();
+  };
 
   const handleSendMessage = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -346,7 +476,27 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
 
       {/* Area Central: Mapa y Chat */}
       <section className="flex-1 relative flex flex-col overflow-hidden">
-        <div id="map" className="flex-1 z-0"></div>
+        <div id="map" className="flex-1 z-0">
+           {/* Map Search Controls Overlay */}
+           <div className="absolute top-6 left-1/2 -translate-x-1/2 z-[1000] flex gap-3">
+              <form onSubmit={handleMapSearch} className="bg-card-dark/80 backdrop-blur-md border border-white/20 p-2 rounded-2xl flex gap-2 shadow-2xl">
+                 <input 
+                   placeholder="Buscar calle..." 
+                   value={mapSearchQuery} 
+                   onChange={e => setMapSearchQuery(e.target.value)}
+                   className="bg-transparent border-none text-white text-xs font-bold px-4 w-60 focus:ring-0" 
+                 />
+                 <button type="submit" className="bg-primary size-10 rounded-xl flex items-center justify-center text-white"><span className="material-symbols-outlined text-lg">search</span></button>
+              </form>
+              <button 
+                onClick={() => setIsAddingClosure(!isAddingClosure)}
+                className={`flex items-center gap-3 px-6 rounded-2xl border-2 font-black text-[10px] uppercase tracking-widest transition-all ${isAddingClosure ? 'bg-red-600 border-white text-white animate-pulse' : 'bg-card-dark/80 border-white/20 text-[#92adc9] backdrop-blur-md hover:border-red-500'}`}
+              >
+                <span className="material-symbols-outlined text-sm">{isAddingClosure ? 'block' : 'add_road'}</span>
+                {isAddingClosure ? 'MARCANDO CORTE...' : 'Cerrar Carretera'}
+              </button>
+           </div>
+        </div>
         <div className="h-72 bg-background-dark/95 border-t border-border-dark flex flex-col shadow-2xl backdrop-blur-md z-10">
           <div className="flex-1 p-6 overflow-y-auto space-y-3 custom-scrollbar">
             {messages.map(m => (
@@ -381,6 +531,40 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
       {/* Sidebar Personal - SIN FOTOS */}
       <aside className="w-96 border-l border-border-dark bg-background-dark flex flex-col shrink-0 overflow-hidden">
         <div className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar bg-black/10">
+          {/* Sección de Equipos (NUEVO) */}
+          <div className="space-y-4">
+            <div className="flex justify-between items-center pr-2">
+               <h3 className="text-white text-[10px] font-black uppercase tracking-[0.3em] pl-1 border-l-2 border-green-500">Equipos de Respuesta</h3>
+               <button onClick={() => setCurrentView('STAFF')} className="text-[10px] font-black text-primary uppercase">Gestionar</button>
+            </div>
+            {teams.length === 0 ? (
+              <p className="text-[10px] text-[#92adc9]/40 italic pl-1">No hay equipos creados</p>
+            ) : (
+              <div className="grid grid-cols-1 gap-3">
+                {teams.map(team => (
+                  <div key={team.id} className="p-5 rounded-3xl border-2 border-green-600/30 bg-green-600/5 flex items-center gap-4">
+                    <div className="flex-1">
+                      <h5 className="text-white text-[13px] font-black uppercase italic">{team.name}</h5>
+                      <p className="text-green-500 text-[9px] font-black uppercase tracking-tighter mt-1">{team.members?.length || 0} EFECTIVOS</p>
+                    </div>
+                    {selectedIncident && (
+                      <button 
+                        onClick={async () => {
+                          for (const pid of (team.members || [])) {
+                            await handleDispatchPerson(pid);
+                          }
+                        }}
+                        className="bg-green-600 size-10 rounded-xl text-white shadow-lg flex items-center justify-center hover:brightness-110 active:scale-90 transition-all"
+                      >
+                        <span className="material-symbols-outlined text-lg">group_add</span>
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <h3 className="text-white text-[10px] font-black uppercase tracking-[0.3em] pl-1 border-l-2 border-primary">Personal en Servicio</h3>
           {[Department.POLICE, Department.FIRE, Department.CIVIL_PROTECTION].map(dept => {
             const deptStaff = activeStaff.filter(s => s.department === dept);
@@ -390,18 +574,41 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
                 <p className="text-[9px] font-black text-[#92adc9] uppercase tracking-widest opacity-50">{dept}</p>
                 <div className="grid grid-cols-1 gap-3">
                   {deptStaff.map(person => (
-                    <div key={person.id} className={`p-5 rounded-3xl border-2 transition-all flex items-center gap-4 ${selectedIncident?.assignedPersonnel.includes(person.id) ? 'border-primary bg-primary/10' : 'border-border-dark bg-card-dark/40 shadow-sm'}`}>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <div className={`size-2.5 rounded-full ${getStatusColor(person.status)}`}></div>
-                          <h5 className="text-white text-[13px] font-black uppercase italic truncate leading-tight">{person.name}</h5>
+                    <div 
+                      key={person.id} 
+                      onClick={() => setSelectedPersonId(selectedPersonId === person.id ? null : person.id)}
+                      className={`p-5 rounded-3xl border-2 transition-all flex flex-col gap-4 cursor-pointer ${selectedIncident?.assignedPersonnel.includes(person.id) ? 'border-primary bg-primary/10' : 'border-border-dark bg-card-dark/40 shadow-sm'}`}
+                    >
+                      <div className="flex items-center gap-4 w-full">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <div className={`size-2.5 rounded-full ${getStatusColor(person.status)}`}></div>
+                            <h5 className="text-white text-[13px] font-black uppercase italic truncate leading-tight">{person.name}</h5>
+                          </div>
+                          <p className="text-primary font-mono text-[9px] font-black uppercase tracking-tighter mt-1">{person.indicative} | {person.status}</p>
                         </div>
-                        <p className="text-primary font-mono text-[9px] font-black uppercase tracking-tighter mt-1">{person.indicative} | {person.status}</p>
+                        {selectedIncident && person.status === 'AVAILABLE' && (
+                          <button onClick={(e) => { e.stopPropagation(); handleDispatchPerson(person.id); }} className="bg-primary size-10 rounded-xl text-white shadow-lg flex items-center justify-center hover:brightness-110 active:scale-90 transition-all">
+                            <span className="material-symbols-outlined text-lg">send_to_mobile</span>
+                          </button>
+                        )}
                       </div>
-                      {selectedIncident && person.status === 'AVAILABLE' && (
-                        <button onClick={() => handleDispatchPerson(person.id)} className="bg-primary size-10 rounded-xl text-white shadow-lg flex items-center justify-center hover:brightness-110 active:scale-90 transition-all">
-                          <span className="material-symbols-outlined text-lg">send_to_mobile</span>
-                        </button>
+                      
+                      {selectedPersonId === person.id && (
+                        <div className="pt-4 border-t border-white/5 animate-in slide-in-from-top-2 duration-300">
+                          <p className="text-[10px] font-black text-[#92adc9] uppercase mb-2">Datos de Contacto</p>
+                          <a 
+                            href={`tel:${person.phoneNumber}`} 
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex items-center gap-3 bg-white/5 p-4 rounded-2xl border border-white/5 hover:bg-white/10 transition-colors"
+                          >
+                            <span className="material-symbols-outlined text-green-500">call</span>
+                            <div className="flex-1">
+                               <p className="text-white font-mono font-black tracking-widest">{person.phoneNumber || 'Sin teléfono'}</p>
+                               <p className="text-[8px] font-black text-[#92adc9] uppercase mt-0.5">Toca para llamar ahora</p>
+                            </div>
+                          </a>
+                        </div>
                       )}
                     </div>
                   ))}
