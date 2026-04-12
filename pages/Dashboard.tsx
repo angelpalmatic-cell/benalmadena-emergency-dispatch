@@ -222,33 +222,11 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
            ];
         }) : [];
 
-        const waypoints = [
+        routingControlRef.current = (L as any).Routing.control({
+          waypoints: [
             L.latLng(routeOrigin[0], routeOrigin[1]),
             L.latLng(selectedIncident.coords[0], selectedIncident.coords[1])
-        ];
-
-        // Custom router logic for ORS or OSRM
-        let router;
-        if (orsKey && avoidClosures) {
-            router = (L as any).Routing.openrouteservice(orsKey, {
-                "options": {
-                    "avoid_polygons": {
-                        "type": "MultiPolygon",
-                        "coordinates": avoidAreas.map(b => [[
-                           [b[0][0], b[0][1]],
-                           [b[1][0], b[0][1]],
-                           [b[1][0], b[1][1]],
-                           [b[0][0], b[1][1]],
-                           [b[0][0], b[0][1]]
-                        ]])
-                    }
-                }
-            });
-        }
-
-        routingControlRef.current = (L as any).Routing.control({
-          waypoints,
-          router: router,
+          ],
           lineOptions: {
             styles: [{ color: avoidClosures ? '#ec1313' : '#137fec', weight: 8, opacity: 0.9 }],
             extendToWaypoints: true,
