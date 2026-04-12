@@ -196,8 +196,13 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
             L.latLng(selectedIncident.coords[0], selectedIncident.coords[1])
           ],
           lineOptions: {
-            styles: [{ color: '#137fec', weight: 8, opacity: 0.9 }]
+            styles: [{ color: '#137fec', weight: 8, opacity: 0.9 }],
+            extendToWaypoints: true,
+            missingRouteTolerance: 100
           },
+          fitSelectedRoutes: true,
+          showAlternatives: false,
+          addWaypoints: true,
           createMarker: (i: number, wp: any) => {
               return L.marker(wp.latLng, {
                 draggable: true,
@@ -208,11 +213,21 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
                   iconAnchor: [16, 32]
                 })
               }).on('dragend', (e: any) => {
-                 if (i === 0) setRouteOrigin([e.target.getLatLng().lat, e.target.getLatLng().lng]);
+                 const newPos = e.target.getLatLng();
+                 if (i === 0) setRouteOrigin([newPos.lat, newPos.lng]);
               });
           },
           show: false
         }).addTo(mapRef.current!);
+
+        routingControlRef.current.on('routesfound', (e: any) => {
+          const routes = e.routes;
+          const summary = routes[0].summary;
+          setRouteInfo({
+            distance: (summary.totalDistance / 1000).toFixed(1) + ' km',
+            duration: Math.round(summary.totalTime / 60) + ' min'
+          });
+        });
       }
     } else {
         if (routingControlRef.current && mapRef.current) {
@@ -290,12 +305,25 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
     const name = prompt("Nombre o descripción del corte de carretera:");
     if (!name) return;
     
-    await supabase.from('road_closures').insert({
-      name,
-      coords: [latlng.lat, latlng.lng]
-    });
-    setIsAddingClosure(false);
-    fetchRoadClosures();
+    try {
+      const { error } = await supabase.from('road_closures').insert({
+        name,
+        coords: [latlng.lat, latlng.lng],
+        path: [] // Initialize with empty path if not using Overpass search
+      });
+      
+      if (error) {
+        alert("Error al guardar el corte: " + error.message);
+      } else {
+        alert("¡Calle cortada correctamente!");
+        fetchRoadClosures();
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Error inesperado al conectar con la base de datos.");
+    } finally {
+      setIsAddingClosure(false);
+    }
   };
 
   const handleSendMessage = (e?: React.FormEvent) => {
