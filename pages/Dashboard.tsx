@@ -44,6 +44,8 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   const [isSelectingOrigin, setIsSelectingOrigin] = useState(false);
   const [originNameSearch, setOriginNameSearch] = useState('');
   const [destNameSearch, setDestNameSearch] = useState('');
+  const [avoidClosures, setAvoidClosures] = useState(true);
+  const [orsKey, setOrsKey] = useState(localStorage.getItem('ors_key') || '');
 
 
 
@@ -210,13 +212,45 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
       }
 
       if (showRoute) {
-        routingControlRef.current = (L as any).Routing.control({
-          waypoints: [
+        // Prepare avoid polygons if ORS is used
+        const avoidAreas = avoidClosures ? roadClosures.map(c => {
+           // Create a small bbox around each closure
+           const d = 0.0002; 
+           return [
+             [c.coords[1] - d, c.coords[0] - d],
+             [c.coords[1] + d, c.coords[0] + d]
+           ];
+        }) : [];
+
+        const waypoints = [
             L.latLng(routeOrigin[0], routeOrigin[1]),
             L.latLng(selectedIncident.coords[0], selectedIncident.coords[1])
-          ],
+        ];
+
+        // Custom router logic for ORS or OSRM
+        let router;
+        if (orsKey && avoidClosures) {
+            router = (L as any).Routing.openrouteservice(orsKey, {
+                "options": {
+                    "avoid_polygons": {
+                        "type": "MultiPolygon",
+                        "coordinates": avoidAreas.map(b => [[
+                           [b[0][0], b[0][1]],
+                           [b[1][0], b[0][1]],
+                           [b[1][0], b[1][1]],
+                           [b[0][0], b[1][1]],
+                           [b[0][0], b[0][1]]
+                        ]])
+                    }
+                }
+            });
+        }
+
+        routingControlRef.current = (L as any).Routing.control({
+          waypoints,
+          router: router,
           lineOptions: {
-            styles: [{ color: '#137fec', weight: 8, opacity: 0.9 }],
+            styles: [{ color: avoidClosures ? '#ec1313' : '#137fec', weight: 8, opacity: 0.9 }],
             extendToWaypoints: true,
             missingRouteTolerance: 100
           },
@@ -247,6 +281,18 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
             distance: (summary.totalDistance / 1000).toFixed(1) + ' km',
             duration: Math.round(summary.totalTime / 60) + ' min'
           });
+
+          // Check for collision if NOT using ORS
+          if (!orsKey && avoidClosures) {
+              const routePoly = L.polyline(routes[0].coordinates);
+              const collision = roadClosures.find(c => {
+                  const p = L.latLng(c.coords[0], c.coords[1]);
+                  return routes[0].coordinates.some((pt: L.LatLng) => p.distanceTo(pt) < 50);
+              });
+              if (collision) {
+                 alert(`⚠️ ATENCIÓN: La ruta pasa por ${collision.name} (ZONA CORTADA). Intenta rodearla moviendo los puntos.`);
+              }
+          }
         });
       }
     } else {

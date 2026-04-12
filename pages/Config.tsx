@@ -229,6 +229,29 @@ const Config: React.FC = () => {
               </div>
 
               <div className="p-8 space-y-8">
+                 <div className="bg-blue-600/5 border border-primary/20 rounded-2xl p-6 flex gap-4">
+                  <span className="material-symbols-outlined text-primary text-3xl">key</span>
+                  <div className="flex-1">
+                    <p className="text-white font-bold text-sm">Motor de Rutas Inteligente (Evitar Cortes)</p>
+                    <p className="text-[#92adc9] text-[11px] mt-1 leading-relaxed">
+                      El motor gratuito no puede evitar calles por sí solo. Para esquivar cortes automáticamente, 
+                      regístrate gratis en <b>OpenRouteService.org</b> y pega tu clave API aquí:
+                    </p>
+                    <div className="mt-3 flex gap-2">
+                      <input 
+                        type="password"
+                        placeholder="Introduce tu API Key de ORS..."
+                        className="flex-1 bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-[10px] text-white"
+                        value={localStorage.getItem('ors_key') || ''}
+                        onChange={e => {
+                          localStorage.setItem('ors_key', e.target.value);
+                          window.location.reload();
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
                  <div className="bg-red-600/10 border border-red-600/20 rounded-2xl p-6 flex gap-4">
                    <span className="material-symbols-outlined text-red-600 text-3xl">warning</span>
                    <div>
