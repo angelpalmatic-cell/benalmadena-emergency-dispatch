@@ -136,11 +136,12 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
       }).addTo(mapRef.current);
 
       mapRef.current.on('contextmenu', (e: L.LeafletMouseEvent) => {
-        setContextMenu({ 
-          x: (e.originalEvent as MouseEvent).clientX, 
-          y: (e.originalEvent as MouseEvent).clientY, 
-          latlng: e.latlng 
-        });
+         // Prevents the browser's default context menu IF we successfully show ours
+         setContextMenu({ 
+           x: (e.originalEvent as MouseEvent).pageX, 
+           y: (e.originalEvent as MouseEvent).pageY, 
+           latlng: e.latlng 
+         });
       });
       mapRef.current.on('click', (e: L.LeafletMouseEvent) => {
         setContextMenu(null);
@@ -551,19 +552,6 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
           <div className="px-3 py-2 text-[9px] font-black uppercase text-[#92adc9] border-b border-white/5 mb-1">Acción Rápida GPS</div>
           
           <button 
-            onClick={() => {
-              setRouteOrigin(contextMenu.latlng);
-              setRoutingActive(true);
-              setContextMenu(null);
-            }}
-            className="flex items-center gap-3 px-4 py-3 text-white text-xs font-bold hover:bg-white/10 rounded-xl transition-colors text-left"
-          >
-            <span className="material-symbols-outlined text-[18px] text-primary">home_pin</span>
-            Origen de Ruta Aquí
-          </button>
-
-          <button 
-            onClick={() => {
               setIncidentCoords([contextMenu.latlng.lat, contextMenu.latlng.lng]);
               setOpenNewIncident(true);
               setContextMenu(null);
