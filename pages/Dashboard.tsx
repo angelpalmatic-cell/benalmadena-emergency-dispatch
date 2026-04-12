@@ -156,53 +156,51 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
       }
     });
 
-    // Render Closures
     roadClosures.forEach(closure => {
       const closureIcon = L.divIcon({
         className: 'custom-div-icon',
-        html: `<div class="size-10 bg-red-900/60 rounded-full border-2 border-red-500 flex items-center justify-center shadow-xl rotate-45">
-                <span class="material-symbols-outlined text-red-500 text-lg">close</span>
+        html: `<div class="size-8 bg-black/60 rounded-full border-2 border-red-600 flex items-center justify-center shadow-xl">
+                <span class="material-symbols-outlined text-red-600 text-[14px] font-black">block</span>
                </div>`,
         iconSize: [32, 32],
         iconAnchor: [16, 16]
       });
-      L.marker(closure.coords, { icon: closureIcon }).addTo(mapRef.current!).bindPopup(`<b>CARRETERA CORTADA:</b><br>${closure.name}<br><button class="text-xs text-red-500 mt-2 font-bold" onclick="window._deleteClosure('${closure.id}')">Eliminar Corte</button>`);
+      L.marker(closure.coords, { icon: closureIcon }).addTo(mapRef.current!).bindPopup(`<b>CORTE:</b> ${closure.name}`);
     });
-
-    (window as any)._deleteClosure = async (id: string) => {
-      await supabase.from('road_closures').delete().eq('id', id);
-      fetchRoadClosures();
-    };
 
     if (selectedIncident && mapRef.current && selectedIncident.coords) {
       mapRef.current.flyTo(selectedIncident.coords, 16);
       
-      // Update Routing (Intelligent)
       if (routingControlRef.current) {
          mapRef.current.removeControl(routingControlRef.current);
          routingControlRef.current = null;
       }
 
-      // If we have a selected incident, calculate route from Benalmadena center (or last known dispatcher loc)
-      // For now, let's assume a fixed base for the route (e.g. Police HQ)
-      const baseLoc: [number, number] = [36.591, -4.515]; 
-      
       routingControlRef.current = (L as any).Routing.control({
         waypoints: [
-          L.latLng(baseLoc[0], baseLoc[1]),
+          L.latLng(routeOrigin[0], routeOrigin[1]),
           L.latLng(selectedIncident.coords[0], selectedIncident.coords[1])
         ],
         lineOptions: {
-          styles: [{ color: '#137fec', weight: 6, opacity: 0.8 }]
+          styles: [{ color: '#137fec', weight: 8, opacity: 0.9 }]
         },
-        createMarker: () => null, // No markers for routing points
-        addWaypoints: false,
-        draggableWaypoints: false,
-        fitSelectedRoutes: false,
-        show: false // Hide the instruction panel
+        createMarker: (i: number, wp: any) => {
+            return L.marker(wp.latLng, {
+              draggable: true,
+              icon: L.divIcon({
+                className: 'custom-div-icon',
+                html: `<div class="size-8 ${i === 0 ? 'bg-green-500' : 'bg-red-500'} rounded-full border-4 border-white shadow-2xl flex items-center justify-center"><span class="material-symbols-outlined text-white text-sm">${i === 0 ? 'panning_alt' : 'location_on'}</span></div>`,
+                iconSize: [32, 32],
+                iconAnchor: [16, 32]
+              })
+            }).on('dragend', (e: any) => {
+               if (i === 0) setRouteOrigin([e.target.getLatLng().lat, e.target.getLatLng().lng]);
+            });
+        },
+        show: false
       }).addTo(mapRef.current!);
     }
-  }, [incidents, selectedIncidentId, activeStaff, roadClosures]);
+  }, [incidents, selectedIncidentId, activeStaff, roadClosures, routeOrigin]);
 
   const handleMapSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -574,45 +572,59 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
               <div key={dept} className="space-y-4">
                 <p className="text-[9px] font-black text-[#92adc9] uppercase tracking-widest opacity-50">{dept}</p>
                 <div className="grid grid-cols-1 gap-3">
-                  {deptStaff.map(person => (
-                    <div 
-                      key={person.id} 
-                      onClick={() => setSelectedPersonId(selectedPersonId === person.id ? null : person.id)}
-                      className={`p-5 rounded-3xl border-2 transition-all flex flex-col gap-4 cursor-pointer ${selectedIncident?.assignedPersonnel.includes(person.id) ? 'border-primary bg-primary/10' : 'border-border-dark bg-card-dark/40 shadow-sm'}`}
-                    >
-                      <div className="flex items-center gap-4 w-full">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <div className={`size-2.5 rounded-full ${getStatusColor(person.status)}`}></div>
-                            <h5 className="text-white text-[13px] font-black uppercase italic truncate leading-tight">{person.name}</h5>
+                  {deptStaff.map(person => {
+                    const distance = selectedIncident && person.lastCoords ? (
+                      L.latLng(selectedIncident.coords[0], selectedIncident.coords[1]).distanceTo(L.latLng(person.lastCoords[0], person.lastCoords[1])) / 1000
+                    ).toFixed(1) : null;
+                    const statusColor = getStatusColor(person.status);
+
+                    return (
+                      <div 
+                        key={person.id} 
+                        onClick={() => setSelectedPersonId(selectedPersonId === person.id ? null : person.id)}
+                        className={`p-4 rounded-2xl border transition-all cursor-pointer group relative ${selectedPersonId === person.id ? 'bg-primary/20 border-primary shadow-lg' : 'bg-black/20 border-white/5 hover:border-white/20'}`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={`size-10 rounded-xl flex items-center justify-center relative ${statusColor}`}>
+                            <span className="material-symbols-outlined text-white text-lg">{person.department === Department.POLICE ? 'local_police' : 'medical_services'}</span>
+                            <div className={`absolute -bottom-1 -right-1 size-3 rounded-full border-2 border-background-dark ${person.status === 'AVAILABLE' ? 'bg-green-500' : 'bg-red-500'}`}></div>
                           </div>
-                          <p className="text-primary font-mono text-[9px] font-black uppercase tracking-tighter mt-1">{person.indicative} | {person.status}</p>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex justify-between items-start">
+                              <h4 className="text-white font-bold text-sm uppercase truncate">{person.indicative}</h4>
+                              {distance && <span className="text-[10px] font-black text-primary bg-primary/10 px-2 py-0.5 rounded-full whitespace-nowrap">{distance} km</span>}
+                            </div>
+                            <p className="text-[#92adc9] text-[10px] uppercase font-black tracking-widest">{person.role}</p>
+                          </div>
                         </div>
+
                         {selectedIncident && person.status === 'AVAILABLE' && (
-                          <button onClick={(e) => { e.stopPropagation(); handleDispatchPerson(person.id); }} className="bg-primary size-10 rounded-xl text-white shadow-lg flex items-center justify-center hover:brightness-110 active:scale-90 transition-all">
-                            <span className="material-symbols-outlined text-lg">send_to_mobile</span>
-                          </button>
+                          <div className="absolute right-4 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
+                             <button onClick={(e) => { e.stopPropagation(); handleDispatchPerson(person.id); }} className="bg-primary size-10 rounded-xl text-white shadow-xl flex items-center justify-center hover:brightness-110 active:scale-90 transition-all">
+                                <span className="material-symbols-outlined text-lg">send_to_mobile</span>
+                             </button>
+                          </div>
+                        )}
+
+                        {selectedPersonId === person.id && (
+                          <div className="pt-4 mt-4 border-t border-white/5 animate-in slide-in-from-top-2 duration-300">
+                             <p className="text-[10px] font-black text-[#92adc9] uppercase mb-2">Datos de Contacto</p>
+                             <a 
+                               href={`tel:${person.phoneNumber}`} 
+                               onClick={(e) => e.stopPropagation()}
+                               className="flex items-center gap-3 bg-white/5 p-4 rounded-2xl border border-white/5 hover:bg-white/10 transition-colors"
+                             >
+                                <span className="material-symbols-outlined text-green-500">call</span>
+                                <div className="flex-1">
+                                   <p className="text-white font-mono font-black tracking-widest">{person.phoneNumber || 'Sin teléfono'}</p>
+                                   <p className="text-[8px] font-black text-[#92adc9] uppercase mt-0.5">Toca para llamar ahora</p>
+                                </div>
+                             </a>
+                          </div>
                         )}
                       </div>
-                      
-                      {selectedPersonId === person.id && (
-                        <div className="pt-4 border-t border-white/5 animate-in slide-in-from-top-2 duration-300">
-                          <p className="text-[10px] font-black text-[#92adc9] uppercase mb-2">Datos de Contacto</p>
-                          <a 
-                            href={`tel:${person.phoneNumber}`} 
-                            onClick={(e) => e.stopPropagation()}
-                            className="flex items-center gap-3 bg-white/5 p-4 rounded-2xl border border-white/5 hover:bg-white/10 transition-colors"
-                          >
-                            <span className="material-symbols-outlined text-green-500">call</span>
-                            <div className="flex-1">
-                               <p className="text-white font-mono font-black tracking-widest">{person.phoneNumber || 'Sin teléfono'}</p>
-                               <p className="text-[8px] font-black text-[#92adc9] uppercase mt-0.5">Toca para llamar ahora</p>
-                            </div>
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             );

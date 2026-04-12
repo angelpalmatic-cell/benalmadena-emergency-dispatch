@@ -272,32 +272,44 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
     return () => clearInterval(interval);
   }, [currentUser.id]);
 
-  // Smart Geolocation Logic: Only when active in an incident
+  // Smart Geolocation Logic: Balanced Battery usage
   useEffect(() => {
-    if (assignedIncident && !watchIdRef.current) {
-        console.log('MobileDashboard: Starting smart geolocation (Incident Active)');
-        watchIdRef.current = navigator.geolocation.watchPosition(
-          async (pos) => {
-            const { latitude, longitude } = pos.coords;
-            console.log('MobileDashboard: Updating GPS position...', latitude, longitude);
-            await supabase.from('staff').update({
-              lastCoords: [latitude, longitude]
-            }).eq('id', currentUser.id);
-          },
-          (err) => console.error('GPS Error:', err),
-          { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
-        );
-    } else if (!assignedIncident && watchIdRef.current) {
-        console.log('MobileDashboard: Stopping geolocation (No active incident)');
-        navigator.geolocation.clearWatch(watchIdRef.current);
-        watchIdRef.current = null;
+    let watchId: number | null = null;
+    let heartbeatInterval: any = null;
+
+    const startWatching = (highAccuracy: boolean) => {
+      if (watchId) navigator.geolocation.clearWatch(watchId);
+      watchId = navigator.geolocation.watchPosition(
+        async (pos) => {
+          const { latitude, longitude } = pos.coords;
+          console.log(`MobileDashboard: Updating GPS (${highAccuracy ? 'High' : 'Low'} Accuracy)...`, latitude, longitude);
+          await supabase.from('staff').update({
+            lastCoords: [latitude, longitude]
+          }).eq('id', currentUser.id);
+        },
+        (err) => console.error('GPS Error:', err),
+        { enableHighAccuracy: highAccuracy, timeout: 10000, maximumAge: highAccuracy ? 0 : 60000 }
+      );
+    };
+
+    if (assignedIncident) {
+        // High frequency / High accuracy during active incident
+        console.log('MobileDashboard: Starting high-accuracy geolocation (Emergency Active)');
+        startWatching(true);
+    } else {
+        // Low frequency / Heartbeat every 60s when available to dispatcher
+        console.log('MobileDashboard: Starting low-accuracy heartbeat geolocation');
+        heartbeatInterval = setInterval(() => {
+            navigator.geolocation.getCurrentPosition(async (pos) => {
+                const { latitude, longitude } = pos.coords;
+                await supabase.from('staff').update({ lastCoords: [latitude, longitude] }).eq('id', currentUser.id);
+            });
+        }, 60000); 
     }
 
     return () => {
-      if (watchIdRef.current) {
-        navigator.geolocation.clearWatch(watchIdRef.current);
-        watchIdRef.current = null;
-      }
+      if (watchId) navigator.geolocation.clearWatch(watchId);
+      if (heartbeatInterval) clearInterval(heartbeatInterval);
     };
   }, [assignedIncident, currentUser.id]);
 
