@@ -302,7 +302,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE staff;
                        <span className="material-symbols-outlined text-primary text-4xl">open_in_new</span>
                        <div>
                           <p className="text-white font-black uppercase text-sm italic">PASO 2: Pegar en Supabase</p>
-                          <p className="text-[#92adc9] text-[10px] font-bold uppercase">Ve a tu panel de Supabase > SQL Editor > New Query.</p>
+                          <p className="text-[#92adc9] text-[10px] font-bold uppercase">Ve a tu panel de Supabase &gt; SQL Editor &gt; New Query.</p>
                        </div>
                     </div>
 
