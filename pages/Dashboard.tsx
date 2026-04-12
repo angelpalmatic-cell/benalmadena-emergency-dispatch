@@ -63,7 +63,7 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
         ...d,
         assignedPersonnel: d.assigned_personnel || [],
         time: new Date(d.time).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
-        // DB keys vs TS keys mapping if needed, e.g. snake_case to camelCase
+        createdAt: d.created_at, // Map DB snake_case to JS camelCase
         acceptedAt: d.accepted_at,
         arrivedAt: d.arrived_at,
         closedAt: d.closed_at
@@ -137,11 +137,12 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
 
       mapRef.current.on('contextmenu', (e: L.LeafletMouseEvent) => {
          // Prevents the browser's default context menu IF we successfully show ours
-         setContextMenu({ 
-           x: (e.originalEvent as MouseEvent).pageX, 
-           y: (e.originalEvent as MouseEvent).pageY, 
-           latlng: e.latlng 
-         });
+          const mouseEvent = e.originalEvent as MouseEvent;
+          setContextMenu({ 
+            x: mouseEvent?.clientX || 0, 
+            y: mouseEvent?.clientY || 0, 
+            latlng: e.latlng 
+          });
       });
       mapRef.current.on('click', (e: L.LeafletMouseEvent) => {
         setContextMenu(null);
@@ -543,54 +544,104 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   const activePanicAlerts = activeStaff.filter(s => s.status === 'PANIC');
 
   return (
-    <div className="flex h-full bg-background-dark overflow-hidden relative">
+    <div className="flex h-full bg-background-dark">
+      {/* Menú Contextual (Click Derecho) - ARREGLADO */}
       {contextMenu && (
         <div 
-          style={{ top: contextMenu.y + 100, left: contextMenu.x + 350 }} 
-          className="fixed z-[9999] bg-card-dark border border-white/20 rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.8)] backdrop-blur-md p-2 flex flex-col gap-1 min-w-[200px]"
+          style={{ 
+            top: contextMenu.y, 
+            left: contextMenu.x,
+            transform: `${(contextMenu.x || 0) > (window?.innerWidth || 0) - 320 ? 'translateX(-100%)' : ''} ${(contextMenu.y || 0) > (window?.innerHeight || 0) - 350 ? 'translateY(-100%)' : ''}`.trim()
+          }} 
+          className="fixed z-[99999] bg-card-dark/95 border border-white/20 rounded-3xl shadow-[0_32px_128px_rgba(0,0,0,0.8)] p-2 w-72 backdrop-blur-3xl"
         >
-          <div className="px-3 py-2 text-[9px] font-black uppercase text-[#92adc9] border-b border-white/5 mb-1">Acción Rápida GPS</div>
+          <div className="px-5 py-3 border-b border-white/5 mb-2">
+             <p className="text-[9px] font-black text-primary uppercase tracking-[0.2em] mb-1">Acciones Rápidas</p>
+             <p className="text-[7px] font-mono text-white/40">{contextMenu.latlng?.lat.toFixed(6) || '0'}, {contextMenu.latlng?.lng.toFixed(6) || '0'}</p>
+          </div>
           
-          <button 
-              setIncidentCoords([contextMenu.latlng.lat, contextMenu.latlng.lng]);
-              setOpenNewIncident(true);
-              setContextMenu(null);
-            }} 
-            className="flex items-center gap-3 px-4 py-3 text-white text-xs font-bold hover:bg-primary rounded-xl transition-colors text-left"
-          >
-            <span className="material-symbols-outlined text-[18px]">add_alert</span>
-            Nueva Incidencia Aquí
-          </button>
+          <div className="space-y-1">
+             <button 
+               className="w-full text-left p-4 text-[11px] font-black uppercase text-white hover:bg-red-600 hover:scale-[1.02] active:scale-95 rounded-2xl flex items-center gap-4 transition-all group"
+               onClick={() => {
+                 setIncidentCoords([contextMenu.latlng.lat, contextMenu.latlng.lng]);
+                 setOpenNewIncident(true);
+                 setContextMenu(null);
+               }}
+             >
+               <div className="size-10 bg-red-600/20 text-red-500 rounded-xl flex items-center justify-center border border-red-600/20 group-hover:bg-red-600 group-hover:text-white transition-colors">
+                  <span className="material-symbols-outlined text-[20px]">add_alert</span>
+               </div>
+               <span>NUEVA INCIDENCIA</span>
+             </button>
+             
+             <button 
+               className="w-full text-left p-4 text-[11px] font-black uppercase text-white hover:bg-green-600 hover:scale-[1.02] active:scale-95 rounded-2xl flex items-center gap-4 transition-all group"
+               onClick={() => {
+                 setRouteOrigin([contextMenu.latlng.lat, contextMenu.latlng.lng]);
+                 setRoutingActive(true);
+                 setContextMenu(null);
+               }}
+             >
+               <div className="size-10 bg-green-600/20 text-green-500 rounded-xl flex items-center justify-center border border-green-600/20 group-hover:bg-green-600 group-hover:text-white transition-colors">
+                  <span className="material-symbols-outlined text-[20px]">location_searching</span>
+               </div>
+               <span>FIJAR ORIGEN RUTA</span>
+             </button>
 
-          <button 
-            onClick={() => {
-              const coords = `${contextMenu.latlng.lat.toFixed(6)}, ${contextMenu.latlng.lng.toFixed(6)}`;
-              navigator.clipboard.writeText(coords);
-              setContextMenu(null);
-              alert("Coordenadas copiadas: " + coords);
-            }} 
-            className="flex items-center gap-3 px-4 py-3 text-white text-xs font-bold hover:bg-white/10 rounded-xl transition-colors text-left border-t border-white/5"
-          >
-            <span className="material-symbols-outlined text-[18px]">location_on</span>
-            Copiar Coordenadas
-          </button>
+             <button 
+               className="w-full text-left p-4 text-[11px] font-black uppercase text-white hover:bg-orange-600 hover:scale-[1.02] active:scale-95 rounded-2xl flex items-center gap-4 transition-all group"
+               onClick={() => {
+                 handleAddClosure(contextMenu.latlng);
+                 setContextMenu(null);
+               }}
+             >
+               <div className="size-10 bg-orange-600/20 text-orange-500 rounded-xl flex items-center justify-center border border-orange-600/20 group-hover:bg-orange-600 group-hover:text-white transition-colors">
+                  <span className="material-symbols-outlined text-[20px]">block</span>
+               </div>
+               <span>CORTAR CALLE AQUÍ</span>
+             </button>
+          </div>
         </div>
       )}
 
-      {/* Alerta de Pánico Superpuesta */}
+      {/* Banner de Notificación de Nuevo Aviso */}
+      {showNotificationBanner && lastNotification && (
+        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-[10000] w-full max-w-md px-4 animate-in slide-in-from-top duration-700">
+           <div className="bg-primary/90 backdrop-blur-2xl border border-white/20 p-4 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 text-white">
+                 <div className="size-10 bg-white/10 rounded-xl flex items-center justify-center">
+                    <span className="material-symbols-outlined text-xl animate-pulse">notifications_active</span>
+                 </div>
+                 <p className="text-[10px] font-black uppercase tracking-wider">{lastNotification}</p>
+              </div>
+              <button 
+                onClick={() => setShowNotificationBanner(false)}
+                className="size-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all active:scale-90"
+              >
+                <span className="material-symbols-outlined text-sm">close</span>
+              </button>
+           </div>
+        </div>
+      )}
+
       {activePanicAlerts.length > 0 && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[2000] w-full max-w-xl px-4 animate-bounce">
+        <div className="fixed bottom-12 left-1/2 -translate-x-1/2 z-[20000] w-full max-w-md px-4 space-y-3">
           {activePanicAlerts.map(p => (
-            <div key={p.id} className="bg-red-600 text-white p-6 rounded-3xl shadow-[0_0_50px_rgba(220,38,38,0.8)] border-4 border-white flex items-center gap-6">
-              <span className="material-symbols-outlined text-5xl animate-ping">warning</span>
+            <div key={p.id} className="bg-red-600 text-white p-4 rounded-2xl shadow-[0_0_80px_rgba(220,38,38,0.5)] border-2 border-white/40 flex items-center gap-4 animate-in slide-in-from-bottom duration-500">
+              <div className="size-12 bg-white/20 rounded-xl flex items-center justify-center animate-ping">
+                <span className="material-symbols-outlined text-2xl font-black">warning</span>
+              </div>
               <div className="flex-1">
-                <h2 className="text-2xl font-black uppercase italic leading-none">¡BOTÓN DEL PÁNICO ACTIVADO!</h2>
-                <p className="font-bold text-lg mt-1">{p.indicative} - {p.name}</p>
+                <h2 className="text-xs font-black uppercase tracking-tighter leading-none opacity-80">¡ALERTA DE PÁNICO!</h2>
+                <p className="font-bold text-sm mt-0.5">{p.indicative} - {p.name}</p>
               </div>
               <button onClick={async () => {
                 await supabase.from('staff').update({ status: 'AVAILABLE' }).eq('id', p.id);
                 fetchStaff();
-              }} className="bg-white text-red-600 px-4 py-2 rounded-xl font-black text-xs uppercase">Reset</button>
+              }} className="bg-white text-red-600 size-10 rounded-xl flex items-center justify-center shadow-lg active:scale-90 transition-all">
+                <span className="material-symbols-outlined">restart_alt</span>
+              </button>
             </div>
           ))}
         </div>

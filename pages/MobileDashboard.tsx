@@ -652,16 +652,18 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
       </div>
 
       {needsPermission && (
-        <div className="fixed inset-0 z-[1000] bg-primary flex flex-col items-center justify-center p-8 text-center text-white">
-          <span className="material-symbols-outlined text-7xl mb-6">notifications_active</span>
-          <h2 className="text-3xl font-black uppercase italic mb-4">Activar Avisos</h2>
-          <p className="font-bold mb-8 opacity-80 uppercase text-sm tracking-tight">Para recibir las sirenas y notificaciones de emergencia, necesitamos tu permiso de audio y avisos.</p>
-          <button
-            onClick={requestPermissions}
-            className="w-full bg-white text-primary py-6 rounded-3xl text-xl font-black uppercase shadow-2xl animate-pulse"
-          >
-            Habilitar Sistema
-          </button>
+        <div className="fixed inset-0 z-[1000] bg-black/80 backdrop-blur-md flex flex-col items-center justify-center p-8 text-center text-white">
+          <div className="bg-primary p-10 rounded-[48px] shadow-3xl max-w-sm animate-in zoom-in duration-500">
+            <span className="material-symbols-outlined text-7xl mb-6">notifications_active</span>
+            <h2 className="text-3xl font-black uppercase italic mb-4">Activar Avisos</h2>
+            <p className="font-bold mb-8 opacity-80 uppercase text-sm tracking-tight leading-relaxed">Para recibir las sirenas y notificaciones de emergencia, necesitamos tu permiso de audio y avisos.</p>
+            <button
+              onClick={requestPermissions}
+              className="w-full bg-white text-primary py-6 rounded-3xl text-xl font-black uppercase shadow-2xl animate-pulse"
+            >
+              Habilitar Sistema
+            </button>
+          </div>
         </div>
       )}
 
@@ -698,10 +700,12 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
       )}
 
       {showAlert && (
-        <div className="fixed inset-0 z-[100] bg-red-600 flex flex-col items-center justify-center p-8 text-center">
-          <h1 className="text-4xl font-black text-white uppercase italic mb-2">¡NUEVO AVISO!</h1>
-          <p className="text-white font-bold text-xl mb-10">{assignedIncident?.type} en {assignedIncident?.location}</p>
-          <button onClick={() => { setShowAlert(false); siren.stop(); updateStatus('BUSY'); }} className="w-full max-w-sm bg-white text-red-600 py-6 rounded-3xl text-xl font-black uppercase shadow-2xl animate-bounce">Aceptar AVISO</button>
+        <div className="fixed inset-0 z-[5000] bg-black/90 backdrop-blur-lg flex flex-col items-center justify-center p-8 text-center">
+          <div className="bg-red-600 w-full max-w-sm p-10 rounded-[48px] shadow-[0_0_100px_rgba(220,38,38,0.5)] border-4 border-white animate-in zoom-in">
+            <h1 className="text-4xl font-black text-white uppercase italic mb-2">¡NUEVO AVISO!</h1>
+            <p className="text-white font-bold text-xl mb-10 leading-tight">{assignedIncident?.type} en {assignedIncident?.location}</p>
+            <button onClick={() => { setShowAlert(false); siren.stop(); updateStatus('BUSY'); }} className="w-full bg-white text-red-600 py-6 rounded-3xl text-xl font-black uppercase shadow-2xl animate-bounce">Aceptar AVISO</button>
+          </div>
         </div>
       )}
       {showDetails && assignedIncident && (
