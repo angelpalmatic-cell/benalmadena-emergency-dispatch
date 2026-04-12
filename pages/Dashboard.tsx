@@ -565,7 +565,7 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
                className="w-full text-left p-4 text-[11px] font-black uppercase text-white hover:bg-red-600 hover:scale-[1.02] active:scale-95 rounded-2xl flex items-center gap-4 transition-all group"
                onClick={() => {
                  localStorage.setItem('pending_coords', JSON.stringify([contextMenu.latlng.lat, contextMenu.latlng.lng]));
-                 setCurrentView(View.NEW_INCIDENT);
+                 setCurrentView('NEW_INCIDENT');
                  setContextMenu(null);
                }}
              >
