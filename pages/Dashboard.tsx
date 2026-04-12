@@ -42,12 +42,6 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   const [openNewIncident, setOpenNewIncident] = useState(false);
   const [incidentCoords, setIncidentCoords] = useState<[number, number] | null>(null);
 
-  const activeStaff = useMemo(() => staff.filter(s => s.status !== 'OFF'), [staff]);
-
-  const fetchRoadClosures = async () => {
-    const { data } = await supabase.from('road_closures').select('*');
-    if (data) setRoadClosures(data);
-  };
 
 
   const fetchIncidents = async () => {
@@ -82,17 +76,17 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
     }
   };
 
+  const fetchTeams = async () => {
+    const { data } = await supabase.from('teams').select('*');
+    if (data) setTeams(data);
+  };
+
+  const fetchRoadClosures = async () => {
+    const { data } = await supabase.from('road_closures').select('*');
+    if (data) setRoadClosures(data);
+  };
+
   useEffect(() => {
-    const fetchTeams = async () => {
-      const { data } = await supabase.from('teams').select('*');
-      if (data) setTeams(data);
-    };
-
-    const fetchRoadClosures = async () => {
-      const { data } = await supabase.from('road_closures').select('*');
-      if (data) setRoadClosures(data);
-    };
-
     fetchIncidents();
     fetchStaff();
     fetchTeams();
