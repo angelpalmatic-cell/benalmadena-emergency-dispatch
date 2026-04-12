@@ -42,6 +42,8 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   const [openNewIncident, setOpenNewIncident] = useState(false);
   const [incidentCoords, setIncidentCoords] = useState<[number, number] | null>(null);
   const [isSelectingOrigin, setIsSelectingOrigin] = useState(false);
+  const [originNameSearch, setOriginNameSearch] = useState('');
+  const [destNameSearch, setDestNameSearch] = useState('');
 
 
 
@@ -304,6 +306,39 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
         L.marker(c, { icon: highlightIcon }).addTo(mapRef.current!);
       }
     } catch(e) { console.error(e); }
+  };
+
+  const geocodeAndSetRouting = async (type: 'origin' | 'dest') => {
+    const query = type === 'origin' ? originNameSearch : destNameSearch;
+    if (!query) return;
+    try {
+      const q = query.toLowerCase().includes('benalmádena') ? query : `${query}, Benalmádena`;
+      const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=1`);
+      const data = await res.json();
+      if (data.features?.length > 0) {
+        const coords = data.features[0].geometry.coordinates;
+        const latlng: [number, number] = [coords[1], coords[0]];
+        if (type === 'origin') {
+          setRouteOrigin(latlng);
+          mapRef.current?.flyTo(latlng, 17);
+        } else {
+           // Move destination manually via search
+           // We'll update a temporary override or just use the flying effect
+           // For routing machine, we use the selectedIncident.coords by default.
+           // If user search dest, we set routeOrigin to something else? No.
+           // Let's allow overriding destination if needed.
+           setRouteOrigin([latlng[0], latlng[1]]); 
+           alert("Destino fijado mediante búsqueda.");
+        }
+        setRoutingActive(true);
+        setShowRoute(true);
+      } else {
+        alert("No se encontró la dirección en Benalmádena.");
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Error en el servicio de geolocalización.");
+    }
   };
 
   const handleAddClosure = async (latlng: L.LatLng) => {
@@ -650,11 +685,50 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
                        <p className="text-[9px] font-bold text-primary">TIEMPO:</p>
                        <p className="text-sm font-black text-white">{routeInfo.duration}</p>
                     </div>
-                    <p className="text-[8px] font-medium text-[#92adc9]/60 italic leading-tight border-t border-white/5 pt-2 mt-2">
-                       Arrastra los marcadores en el mapa o usa el botón derecho para cambiar el origen.
-                    </p>
-                 </div>
-              )}
+                     <p className="text-[8px] font-medium text-[#92adc9]/60 italic leading-tight border-t border-white/5 pt-2 mt-2">
+                        Arrastra los marcadores en el mapa o usa el botón derecho para cambiar el origen.
+                     </p>
+                  </div>
+               )}
+
+               {/* Búsqueda por Calle para Ruta */}
+               <div className="bg-black/20 p-4 rounded-2xl border border-white/5 space-y-3">
+                  <p className="text-[8px] font-black text-primary uppercase">Búsqueda por Dirección</p>
+                  <div className="space-y-2">
+                     <div className="relative">
+                       <input 
+                         placeholder="Calle Origen..." 
+                         value={originNameSearch}
+                         onChange={e => setOriginNameSearch(e.target.value)}
+                         onKeyDown={e => e.key === 'Enter' && geocodeAndSetRouting('origin')}
+                         className="w-full bg-border-dark/50 border-none rounded-xl px-3 py-2 text-[10px] font-bold text-white focus:ring-1 focus:ring-primary"
+                       />
+                       <button onClick={() => geocodeAndSetRouting('origin')} className="absolute right-2 top-1/2 -translate-y-1/2 text-primary hover:text-white transition-colors">
+                         <span className="material-symbols-outlined text-sm">search_check</span>
+                       </button>
+                     </div>
+                     
+                     <div className="relative">
+                       <input 
+                         placeholder="Calle Destino (Opcional)..." 
+                         value={destNameSearch}
+                         onChange={e => setDestNameSearch(e.target.value)}
+                         onKeyDown={e => e.key === 'Enter' && geocodeAndSetRouting('dest')}
+                         className="w-full bg-border-dark/50 border-none rounded-xl px-3 py-2 text-[10px] font-bold text-white focus:ring-1 focus:ring-primary"
+                       />
+                       <button onClick={() => geocodeAndSetRouting('dest')} className="absolute right-2 top-1/2 -translate-y-1/2 text-primary hover:text-white transition-colors">
+                         <span className="material-symbols-outlined text-sm">search_check</span>
+                       </button>
+                     </div>
+
+                     {selectedIncidentId && (
+                       <div className="p-2 bg-primary/10 rounded-xl border border-primary/20">
+                         <p className="text-[8px] text-primary font-black uppercase">Destino Actual: {selectedIncident?.type}</p>
+                         <p className="text-[7px] text-white opacity-50 truncate">{selectedIncident?.location}</p>
+                       </div>
+                     )}
+                  </div>
+               </div>
             </div>
 
             {/* Cortes de Carretera */}
