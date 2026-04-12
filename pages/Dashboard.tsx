@@ -29,6 +29,7 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   const [roadClosures, setRoadClosures] = useState<any[]>([]);
   const [isAddingClosure, setIsAddingClosure] = useState(false);
   const [mapSearchQuery, setMapSearchQuery] = useState('');
+  const [routeOrigin, setRouteOrigin] = useState<[number, number]>([36.591, -4.515]);
   const routingControlRef = useRef<any>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
