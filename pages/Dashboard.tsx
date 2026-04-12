@@ -41,6 +41,7 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   const [routeInfo, setRouteInfo] = useState({ distance: '0km', duration: '0 min' });
   const [openNewIncident, setOpenNewIncident] = useState(false);
   const [incidentCoords, setIncidentCoords] = useState<[number, number] | null>(null);
+  const [isSelectingOrigin, setIsSelectingOrigin] = useState(false);
 
 
 
@@ -122,6 +123,11 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
         setContextMenu(null);
         if (isAddingClosure) {
             handleAddClosure(e.latlng);
+        } else if (isSelectingOrigin) {
+            setRouteOrigin([e.latlng.lat, e.latlng.lng]);
+            setIsSelectingOrigin(false);
+            setRoutingActive(true);
+            alert("Origen de ruta actualizado.");
         }
       });
       mapRef.current.on('dragstart', () => setContextMenu(null));
@@ -620,6 +626,13 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
             <div className="space-y-3">
               <div className="flex justify-between items-center">
                 <p className="text-[9px] font-black text-white uppercase italic">Cálculo de Rutas</p>
+                <button 
+                  onClick={() => setIsSelectingOrigin(!isSelectingOrigin)}
+                  className={`px-3 py-1 rounded-lg text-[8px] font-black uppercase transition-all ${isSelectingOrigin ? 'bg-orange-500 text-white animate-pulse' : 'bg-white/5 text-[#92adc9]'}`}
+                  title="Haz clic en el mapa para situar el origen"
+                >
+                  {isSelectingOrigin ? 'PULSANDO MAPA...' : 'CAMBIAR ORIGEN'}
+                </button>
                 <button 
                   onClick={() => setRoutingActive(!routingActive)}
                   className={`px-3 py-1 rounded-lg text-[8px] font-black uppercase transition-all ${routingActive ? 'bg-primary text-white shadow-lg shadow-primary/30' : 'bg-white/5 text-[#92adc9]'}`}
