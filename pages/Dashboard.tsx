@@ -542,8 +542,6 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
                 {isAddingClosure ? 'MARCANDO CORTE...' : 'Cerrar Carretera'}
               </button>
            </div>
-              </div>
-           )}
         </div>
         <div className="h-72 bg-background-dark/95 border-t border-border-dark flex flex-col shadow-2xl backdrop-blur-md z-10">
           <div className="flex-1 p-6 overflow-y-auto space-y-3 custom-scrollbar">
