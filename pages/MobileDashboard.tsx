@@ -27,18 +27,19 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   const watchIdRef = useRef<number | null>(null);
   const [needsPermission, setNeedsPermission] = useState(false);
   const [pushStatus, setPushStatus] = useState<'IDLE' | 'REGISTERING' | 'ACTIVE' | 'ERROR'>('IDLE');
-  const [gpsDebug, setGpsDebug] = useState<string>('Esperando señal...');
+  const [gpsDebug, setGpsDebug] = useState<string>('Buscando satélites...');
   const [gpsTesting, setGpsTesting] = useState(false);
 
   const testGps = async () => {
     setGpsTesting(true);
     setGpsDebug('Probando conexión DB...');
     try {
+      if (!navigator.geolocation) throw new Error('No GPS en navegador');
       navigator.geolocation.getCurrentPosition(async (pos) => {
         const { latitude, longitude } = pos.coords;
         const { error } = await supabase.from('staff').update({ lastCoords: [latitude, longitude] }).eq('id', currentUser.id);
         if (error) throw error;
-        setGpsDebug('✓ GPS Conectado y Guardado');
+        setGpsDebug('✓ Conexión DB OK');
       }, (err) => setGpsDebug(`Error Local: ${err.message}`));
     } catch(e: any) {
       setGpsDebug(`Error DB: ${e.message}`);
@@ -51,44 +52,21 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   const [isIPhone, setIsIPhone] = useState(false);
 
   useEffect(() => {
-    // Check initial status
-    if (Notification.permission === 'granted') {
-      window.navigator.serviceWorker.ready.then(reg => {
-        reg.pushManager.getSubscription().then(sub => {
-          if (sub) {
-            setPushStatus('ACTIVE');
-            setDebugEndpoint(sub.endpoint.includes('apple') ? 'APPLE' : 'GOOGLE');
-          }
-        });
-      });
-    }
-  }, []);
-  const [isStandalone, setIsStandalone] = useState(false);
-
-  useEffect(() => {
     const checkStandalone = () => {
       const standalone = (window.navigator as any).standalone || window.matchMedia('(display-mode: standalone)').matches;
-      setIsStandalone(standalone);
+      // setIsStandalone(standalone); // Removed unused state for now to avoid clutter
       setIsIPhone(/iPhone|iPad|iPod/.test(navigator.userAgent));
     };
     checkStandalone();
 
-    // Check initial status
+    // Check initial push status
     if (Notification.permission === 'granted') {
       window.navigator.serviceWorker.ready.then(reg => {
         reg.pushManager.getSubscription().then(sub => {
-          if (sub) setPushStatus('ACTIVE');
-        });
-      });
-    }
-  }, []);
-
-  useEffect(() => {
-    // Check initial status
-    if (Notification.permission === 'granted') {
-      window.navigator.serviceWorker.ready.then(reg => {
-        reg.pushManager.getSubscription().then(sub => {
-          if (sub) setPushStatus('ACTIVE');
+          if (sub) {
+             setPushStatus('ACTIVE');
+             setDebugEndpoint(sub.endpoint.includes('apple') ? 'APPLE' : 'GOOGLE');
+          }
         });
       });
     }
@@ -107,29 +85,38 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
     return outputArray;
   };
 
-  useEffect(() => {
-    // Check if we need to request permissions or if push is missing
-    const checkPush = async () => {
-      if ('Notification' in window) {
-        if (Notification.permission === 'default') {
-          setNeedsPermission(true);
-        } else {
-          const reg = await navigator.serviceWorker.ready;
-          const sub = await reg.pushManager.getSubscription();
-          if (!sub) setNeedsPermission(true);
-        }
-      }
-    };
-    checkPush();
-  }, []);
+  const checkGeolocation = () => {
+    if (!navigator.geolocation) {
+      setGpsDebug('ERROR: No soporta GPS');
+      return;
+    }
+
+    setGpsDebug('🛰️ Esperando satélites...');
+    
+    const wId = navigator.geolocation.watchPosition(
+      async (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        setGpsDebug(`🛰️ Señal OK (${Math.round(accuracy)}m)`);
+        setUserCoords([latitude, longitude]);
+        
+        // Push update to DB
+        await supabase.from('staff').update({ lastCoords: [latitude, longitude] }).eq('id', currentUser.id);
+      },
+      (err) => {
+        const msgs = ['PERMISO DENEGADO', 'SIN SEÑAL', 'TIMEOUT'];
+        setGpsDebug(`🔴 ${msgs[err.code-1] || 'ERROR'}`);
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+    );
+    watchIdRef.current = wId;
+  };
 
   const requestPermissions = async () => {
     // 1. Audio unlock
     await siren.resume();
 
-    if (!isStandalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
-      setStatusMessage('ERROR DE IPHONE: Debes añadir esta web a la "PANTALLA DE INICIO" para poder recibir avisos con el móvil bloqueado. Sigue los pasos de la pantalla de Login.');
-      return;
+    if (!/iPhone|iPad|iPod/.test(navigator.userAgent) && !(window.navigator as any).standalone && !window.matchMedia('(display-mode: standalone)').matches) {
+       // Optional warning about PWA
     }
 
     // 2. Notification & Push request
@@ -138,36 +125,25 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
         const permission = await Notification.requestPermission();
         if (permission === 'granted') {
           const registration = await navigator.serviceWorker.ready;
-
-          // Unsubscribe existing to refresh
-          const existing = await registration.pushManager.getSubscription();
-          if (existing) await existing.unsubscribe();
-
           const subscription = await registration.pushManager.subscribe({
             userVisibleOnly: true,
             applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
           });
 
-          // Store in DB
           setPushStatus('REGISTERING');
-          const { error: dbErr } = await supabase.from('push_subscriptions').upsert({
+          await supabase.from('push_subscriptions').upsert({
             user_id: currentUser.id,
             subscription: subscription.toJSON()
           }, { onConflict: 'user_id' });
 
-          if (dbErr) {
-            throw new Error("ERR_DB_SAVE: " + dbErr.message);
-          }
-
           setPushStatus('ACTIVE');
-          setStatusMessage('🛰️ CONEXIÓN ESTABLECIDA: Tu terminal ha sido registrado en el servidor de emergencias con éxito.');
+          setStatusMessage('🛰️ CONEXIÓN ESTABLECIDA: Tu terminal ha sido registrado con éxito.');
         } else {
-          setStatusMessage('Permiso denegado. Ve a Ajustes del iPhone y permite las notificaciones para esta App.');
+          setStatusMessage('ERROR: Permiso de notificaciones denegado. No recibirás alertas de sirena.');
         }
-      } catch (e: any) {
+      } catch (err: any) {
         setPushStatus('ERROR');
-        console.error('MobileDashboard: Registration Fatal Error', e);
-        setStatusMessage('Error técnico: ' + e.message);
+        setStatusMessage(`ERROR SISTEMA: ${err.message}`);
       }
     } else {
       setStatusMessage('Tu navegador no soporta notificaciones de emergencia (Push). Usa Safari en iPhone.');

@@ -258,10 +258,11 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
                       path: combinedPath
                    });
                    if (insErr) {
-                      alert("Error al guardar en DB: " + insErr.message);
+                      console.error("DEBUG SUPABASE ERROR:", insErr);
+                      alert(`ERROR CRÍTICO DB: ${insErr.message}\nCódigo: ${insErr.code}\nDetalle: ${insErr.details || 'Sin detalles'}\n\nPor favor, asegúrate de haber ejecutado la REPARACIÓN de base de datos en CONFIGURACIÓN.`);
                    } else {
                       fetchRoadClosures();
-                      alert("Calle cerrada y guardada.");
+                      alert("Calle cerrada y guardada con éxito.");
                    }
                 }
              }
@@ -421,21 +422,37 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
           className="fixed z-[9999] bg-card-dark border border-white/20 rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.8)] backdrop-blur-md p-2 flex flex-col gap-1 min-w-[200px]"
         >
           <div className="px-3 py-2 text-[9px] font-black uppercase text-[#92adc9] border-b border-white/5 mb-1">Acción Rápida GPS</div>
+          
           <button 
             onClick={() => {
-              localStorage.setItem('pending_coords', JSON.stringify([contextMenu.latlng.lat, contextMenu.latlng.lng]));
+              setRouteOrigin(contextMenu.latlng);
+              setRoutingActive(true);
               setContextMenu(null);
-              setCurrentView('NEW_INCIDENT');
+            }}
+            className="flex items-center gap-3 px-4 py-3 text-white text-xs font-bold hover:bg-white/10 rounded-xl transition-colors text-left"
+          >
+            <span className="material-symbols-outlined text-[18px] text-primary">home_pin</span>
+            Origen de Ruta Aquí
+          </button>
+
+          <button 
+            onClick={() => {
+              setIncidentCoords([contextMenu.latlng.lat, contextMenu.latlng.lng]);
+              setOpenNewIncident(true);
+              setContextMenu(null);
             }} 
             className="flex items-center gap-3 px-4 py-3 text-white text-xs font-bold hover:bg-primary rounded-xl transition-colors text-left"
           >
             <span className="material-symbols-outlined text-[18px]">add_alert</span>
-            Añadir Incidencia Aquí
+            Nueva Incidencia Aquí
           </button>
+
           <button 
             onClick={() => {
+              const coords = `${contextMenu.latlng.lat.toFixed(6)}, ${contextMenu.latlng.lng.toFixed(6)}`;
+              navigator.clipboard.writeText(coords);
               setContextMenu(null);
-              alert("Coordenadas guardadas en portapapeles. Ve a Recursos o Efectivos para usar esta ubicación.");
+              alert("Coordenadas copiadas: " + coords);
             }} 
             className="flex items-center gap-3 px-4 py-3 text-white text-xs font-bold hover:bg-white/10 rounded-xl transition-colors text-left border-t border-white/5"
           >
@@ -525,24 +542,6 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
                 {isAddingClosure ? 'MARCANDO CORTE...' : 'Cerrar Carretera'}
               </button>
            </div>
-
-           {/* Closures List Overlay */}
-           {roadClosures.length > 0 && !isAddingClosure && (
-              <div className="absolute top-24 left-6 z-[1000] bg-card-dark/90 backdrop-blur-md p-4 rounded-3xl border border-white/10 w-64 max-h-60 overflow-y-auto custom-scrollbar shadow-3xl">
-                 <p className="text-[9px] font-black text-primary uppercase tracking-widest mb-3">Carreteras Cortadas</p>
-                 <div className="space-y-2">
-                    {roadClosures.map(c => (
-                       <div key={c.id} className="flex items-center justify-between gap-3 bg-white/5 p-2 rounded-xl">
-                          <span className="text-[10px] font-bold text-white truncate">{c.name}</span>
-                          <button onClick={async () => {
-                            await supabase.from('road_closures').delete().eq('id', c.id);
-                            setRoadClosures(prev => prev.filter(item => item.id !== c.id));
-                          }} className="size-6 bg-red-600/10 text-red-500 rounded-lg flex items-center justify-center hover:bg-red-600 hover:text-white transition-all">
-                             <span className="material-symbols-outlined text-[14px]">delete</span>
-                          </button>
-                       </div>
-                    ))}
-                 </div>
               </div>
            )}
         </div>
@@ -580,6 +579,75 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
       {/* Sidebar Personal - SIN FOTOS */}
       <aside className="w-96 border-l border-border-dark bg-background-dark flex flex-col shrink-0 overflow-hidden">
         <div className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar bg-black/10">
+          
+          {/* HERRAMIENTAS DE MAPA (RUTAS Y CORTES) */}
+          <section className="bg-primary/5 rounded-3xl border border-primary/20 p-6 space-y-6">
+            <div className="flex items-center gap-3">
+              <span className="material-symbols-outlined text-primary">analytics</span>
+              <p className="text-[10px] font-black text-[#92adc9] uppercase tracking-widest">Herramientas de Mapa</p>
+            </div>
+
+            {/* Rutas */}
+            <div className="space-y-3">
+              <div className="flex justify-between items-center">
+                <p className="text-[9px] font-black text-white uppercase italic">Cálculo de Rutas</p>
+                <button 
+                  onClick={() => setRoutingActive(!routingActive)}
+                  className={`px-3 py-1 rounded-lg text-[8px] font-black uppercase transition-all ${routingActive ? 'bg-primary text-white shadow-lg shadow-primary/30' : 'bg-white/5 text-[#92adc9]'}`}
+                >
+                  {routingActive ? 'DESACTIVAR' : 'ACTIVAR'}
+                </button>
+              </div>
+              {routingActive && (
+                 <div className="bg-black/30 p-4 rounded-2xl border border-white/5 space-y-3 animate-in fade-in zoom-in duration-300">
+                    <div className="flex justify-between items-center">
+                       <p className="text-[9px] font-bold text-primary">DISTANCIA:</p>
+                       <p className="text-sm font-black text-white">{routeInfo.distance}</p>
+                    </div>
+                    <div className="flex justify-between items-center">
+                       <p className="text-[9px] font-bold text-primary">TIEMPO:</p>
+                       <p className="text-sm font-black text-white">{routeInfo.duration}</p>
+                    </div>
+                    <p className="text-[8px] font-medium text-[#92adc9]/60 italic leading-tight border-t border-white/5 pt-2 mt-2">
+                       Arrastra los marcadores en el mapa o usa el botón derecho para cambiar el origen.
+                    </p>
+                 </div>
+              )}
+            </div>
+
+            {/* Cortes de Carretera */}
+            <div className="space-y-3">
+               <div className="flex justify-between items-center">
+                  <p className="text-[9px] font-black text-white uppercase italic">Carreteras Cortadas</p>
+                  <button 
+                    onClick={() => setIsAddingClosure(true)}
+                    className={`size-8 rounded-xl flex items-center justify-center transition-all ${isAddingClosure ? 'bg-red-600 text-white animate-pulse' : 'bg-white/5 text-white hover:bg-white/10'}`}
+                  >
+                    <span className="material-symbols-outlined text-sm">add</span>
+                  </button>
+               </div>
+               <div className="space-y-2 max-h-40 overflow-y-auto custom-scrollbar">
+                  {roadClosures.map(c => (
+                    <div key={c.id} className="bg-black/30 p-3 rounded-xl border border-white/5 flex items-center justify-between group">
+                       <p className="text-[9px] font-black text-[#92adc9] uppercase truncate flex-1">{c.name}</p>
+                       <button 
+                         onClick={async () => {
+                           if (confirm(`¿Eliminar corte de ${c.name}?`)) {
+                              await supabase.from('road_closures').delete().eq('id', c.id);
+                              fetchRoadClosures();
+                           }
+                         }}
+                         className="size-6 bg-red-600/10 text-red-500 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all hover:bg-red-600 hover:text-white"
+                       >
+                          <span className="material-symbols-outlined text-[14px]">delete</span>
+                       </button>
+                    </div>
+                  ))}
+                  {roadClosures.length === 0 && <p className="text-[8px] text-center opacity-30 uppercase font-black">No hay cortes activos</p>}
+               </div>
+            </div>
+          </section>
+
           {/* Sección de Equipos (NUEVO) */}
           <div className="space-y-4">
             <div className="flex justify-between items-center pr-2">

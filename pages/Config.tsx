@@ -160,80 +160,85 @@ const Config: React.FC = () => {
 
           {activeTab === 'Base de Datos' && (
             <section className="bg-card-dark rounded-3xl border border-border-dark overflow-hidden shadow-2xl animate-in zoom-in duration-300">
-               <div className="p-8 bg-black/20 border-b border-white/5 flex items-center gap-4">
-                 <div className="size-12 rounded-2xl bg-primary/20 flex items-center justify-center text-primary">
-                   <span className="material-symbols-outlined text-3xl">database</span>
-                 </div>
-                 <div>
-                   <h2 className="text-xl font-black text-white uppercase italic tracking-tighter">Motor de Datos Supabase</h2>
-                   <p className="text-[#92adc9] text-[10px] font-black uppercase tracking-widest opacity-50">Inicialización y Mantenimiento de Tablas</p>
-                 </div>
-               </div>
-               
-               <div className="p-8 space-y-8">
-                 <div className="bg-blue-600/5 border border-primary/20 rounded-2xl p-6 flex gap-4">
-                   <span className="material-symbols-outlined text-primary text-3xl">info</span>
-                   <div>
-                     <p className="text-white font-bold text-sm">¿Cómo habilitar las nuevas funciones?</p>
-                     <p className="text-[#92adc9] text-[11px] mt-1 leading-relaxed">
-                       Para activar los <b>Equipos</b> y las <b>Carreteras Cortadas</b>, necesitamos ejecutar una pequeña instrucción en el servidor. 
-                       Por seguridad, necesitas tu <b>SERVICE_ROLE_KEY</b> (la clave secreta que encuentras en Supabase &gt; Settings &gt; API).
-                     </p>
-                   </div>
-                 </div>
+              <div className="p-8 bg-black/20 border-b border-white/5 flex items-center gap-4">
+                <div className="size-12 rounded-2xl bg-primary/20 flex items-center justify-center text-primary">
+                  <span className="material-symbols-outlined text-3xl">database</span>
+                </div>
+                <div>
+                  <h2 className="text-xl font-black text-white uppercase italic tracking-tighter">Motor de Datos Supabase</h2>
+                  <p className="text-[#92adc9] text-[10px] font-black uppercase tracking-widest opacity-50">Inicialización y Mantenimiento de Tablas</p>
+                </div>
+              </div>
 
-                 <div className="space-y-4">
-                    <div className="space-y-2">
-                      <label className="text-[10px] font-black text-[#92adc9] uppercase tracking-[0.2em] ml-1">Instrucción SQL a ejecutar</label>
-                      <textarea 
-                        readOnly
-                        className="w-full h-48 bg-black/40 border border-white/5 rounded-2xl text-[10px] font-mono p-6 text-primary leading-relaxed resize-none"
-                        value={`-- REPARAR Y ACTUALIZAR TABLAS\nCREATE TABLE IF NOT EXISTS road_closures (id UUID DEFAULT gen_random_uuid() PRIMARY KEY, name TEXT, coords JSONB, path JSONB, created_at TIMESTAMPTZ DEFAULT NOW());\nALTER TABLE road_closures ADD COLUMN IF NOT EXISTS path JSONB DEFAULT NULL;\n\nCREATE TABLE IF NOT EXISTS teams (id UUID DEFAULT gen_random_uuid() PRIMARY KEY, name TEXT, members JSONB DEFAULT '[]', created_at TIMESTAMPTZ DEFAULT NOW());\n\n-- PERMISOS PUBLICOS (ARREGLA ERRORES DE GUARDADO)\nALTER TABLE road_closures ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "P1" ON road_closures;\nCREATE POLICY "P1" ON road_closures FOR ALL USING (true) WITH CHECK (true);\n\nALTER TABLE teams ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "P2" ON teams;\nCREATE POLICY "P2" ON teams FOR ALL USING (true) WITH CHECK (true);\n\nALTER TABLE staff ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "P3" ON staff;\nCREATE POLICY "P3" ON staff FOR ALL USING (true) WITH CHECK (true);\n\n-- ACTIVAR REALTIME\nALTER PUBLICATION supabase_realtime ADD TABLE road_closures, teams, staff;\n`}
-                      />
+              <div className="p-8 space-y-8">
+                <div className="bg-blue-600/5 border border-primary/20 rounded-2xl p-6 flex gap-4">
+                  <span className="material-symbols-outlined text-primary text-3xl">info</span>
+                  <div>
+                    <p className="text-white font-bold text-sm">¿Cómo habilitar las nuevas funciones?</p>
+                    <p className="text-[#92adc9] text-[11px] mt-1 leading-relaxed">
+                      Para activar los <b>Equipos</b> y las <b>Carreteras Cortadas</b>, necesitamos ejecutar una pequeña instrucción en el servidor.
+                      Por seguridad, necesitas tu <b>SERVICE_ROLE_KEY</b> (la clave secreta que encuentras en Supabase &gt; Settings &gt; API).
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-[#92adc9] uppercase tracking-[0.2em] ml-1">Código de Activación SQL</label>
+                    <textarea
+                      readOnly
+                      id="sql_textarea"
+                      className="w-full h-48 bg-black/40 border border-white/5 rounded-2xl text-[10px] font-mono p-6 text-primary leading-relaxed resize-none"
+                      value={`-- REPARAR Y ACTUALIZAR TABLAS\nCREATE TABLE IF NOT EXISTS road_closures (id UUID DEFAULT gen_random_uuid() PRIMARY KEY, name TEXT, coords JSONB, path JSONB, created_at TIMESTAMPTZ DEFAULT NOW());\nALTER TABLE road_closures ADD COLUMN IF NOT EXISTS path JSONB DEFAULT NULL;\n\nCREATE TABLE IF NOT EXISTS teams (id UUID DEFAULT gen_random_uuid() PRIMARY KEY, name TEXT, members JSONB DEFAULT '[]', created_at TIMESTAMPTZ DEFAULT NOW());\n\n-- PERMISOS PUBLICOS (ARREGLA ERRORES DE GUARDADO)\nALTER TABLE road_closures ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "P1" ON road_closures;\nCREATE POLICY "P1" ON road_closures FOR ALL USING (true) WITH CHECK (true);\n\nALTER TABLE teams ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "P2" ON teams;\nCREATE POLICY "P2" ON teams FOR ALL USING (true) WITH CHECK (true);\n\nALTER TABLE staff ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "P3" ON staff;\nCREATE POLICY "P3" ON staff FOR ALL USING (true) WITH CHECK (true);\n\n-- ACTIVAR REALTIME\nALTER PUBLICATION supabase_realtime ADD TABLE road_closures, teams, staff;\n`}
+                    />
+                  </div>
+
+                  <div className="bg-primary/5 border border-primary/20 p-8 rounded-[40px] space-y-6">
+                    <div className="flex items-center gap-4">
+                       <span className="material-symbols-outlined text-primary text-4xl">content_copy</span>
+                       <div>
+                          <p className="text-white font-black uppercase text-sm italic">PASO 1: Copiar el Código</p>
+                          <p className="text-[#92adc9] text-[10px] font-bold uppercase">Copia el texto del cuadro superior completamente.</p>
+                       </div>
                     </div>
                     
-                    <div className="bg-red-600/5 border border-red-500/20 p-6 rounded-3xl space-y-4">
-                      <p className="text-red-500 font-black text-[10px] uppercase tracking-widest text-center">🔐 CLAVE MAESTRA REQUERIDA (SERVICE_ROLE_KEY)</p>
-                      <input 
-                        type="password"
-                        placeholder="Pega aquí tu clave secreta de Supabase..."
-                        className="w-full h-14 bg-black/40 border-none rounded-2xl text-white px-6 font-bold text-center focus:ring-2 focus:ring-red-600"
-                        id="service_key_input"
-                      />
-                      <button 
-                         onClick={async () => {
-                           const key = (document.getElementById('service_key_input') as HTMLInputElement).value;
-                           if (!key) return alert("Debes introducir la clave secreta.");
-                           
-                           const confirmed = confirm("¿Ejecutar inicialización de tablas? Esto no borrará datos existentes.");
-                           if (!confirmed) return;
+                    <button 
+                       onClick={() => {
+                         const txt = (document.getElementById('sql_textarea') as HTMLTextAreaElement).value;
+                         navigator.clipboard.writeText(txt);
+                         alert("SQL Copiado al portapapeles.");
+                       }}
+                       className="w-full h-14 bg-white/5 text-white rounded-2xl font-black uppercase text-xs border border-white/10 hover:bg-white/10 transition-all font-inter"
+                    >
+                       COPIAR CÓDIGO SQL
+                    </button>
 
-                           try {
-                             const sql = (document.querySelector('textarea') as HTMLTextAreaElement).value;
-                             const res = await fetch('https://xstvdxkpaqirmrxopccb.supabase.co/rest/v1/', {
-                               method: 'POST',
-                               headers: {
-                                 'Authorization': `Bearer ${key}`,
-                                 'apikey': key,
-                                 'Content-Type': 'application/json',
-                                 'Prefer': 'params=single-object'
-                               },
-                               // Note: This is an attempt to run SQL via REST, which might be disabled if /rpc/exec_sql is not present.
-                               // Usually people have an exec_sql rpc. 
-                               // If not, we will just advise them to use the dashboard but simpler.
-                             });
-                             alert("Instrucciones enviadas. Por favor, reinicia la APP para aplicar cambios. Si no ves los cambios, deberás usar el panel de Supabase.");
-                           } catch(e: any) {
-                             alert("Error técnico: " + e.message);
-                           }
-                         }}
-                         className="w-full h-16 bg-red-600 text-white rounded-2xl font-black uppercase text-xs shadow-xl border-b-4 border-black/20"
-                      >
-                         EJECUTAR INICIALIZACIÓN
-                      </button>
+                    <div className="h-px bg-white/5" />
+
+                    <div className="flex items-center gap-4">
+                       <span className="material-symbols-outlined text-primary text-4xl">open_in_new</span>
+                       <div>
+                          <p className="text-white font-black uppercase text-sm italic">PASO 2: Pegar en Supabase</p>
+                          <p className="text-[#92adc9] text-[10px] font-bold uppercase">Ve a tu panel de Supabase > SQL Editor > New Query.</p>
+                       </div>
                     </div>
-                 </div>
-               </div>
+
+                    <a 
+                       href="https://supabase.com/dashboard/project/xstvdxkpaqirmrxopccb/sql/new" 
+                       target="_blank"
+                       rel="noreferrer"
+                       className="w-full h-16 bg-primary text-white rounded-2xl font-black uppercase text-xs shadow-xl border-b-4 border-black/20 flex items-center justify-center gap-3 no-underline font-inter"
+                    >
+                       ABRIR SQL EDITOR DE SUPABASE
+                       <span className="material-symbols-outlined text-sm">external_link</span>
+                    </a>
+
+                    <p className="text-center text-[9px] font-black text-[#92adc9]/40 uppercase tracking-widest mt-4">
+                       UNA VEZ PEGUES EL CÓDIGO Y LE DES A "RUN", REINICIA ESTA APP.
+                    </p>
+                  </div>
+                </div>
+              </div>
             </section>
           )}
         </div>
