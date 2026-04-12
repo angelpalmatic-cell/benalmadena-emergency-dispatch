@@ -288,20 +288,26 @@ CREATE POLICY "Public Full Access Staff" ON public.staff FOR ALL USING (true) WI
 NOTIFY pgrst, 'reload schema';
 
 -- 5. TIEMPO REAL
--- Envolvemos en un bloque DO para evitar errores si ya existen
+-- Usamos EXCEPTION para ignorar errores si ya están en la publicación
 DO $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'road_closures' AND schemaname = 'public') THEN
+    BEGIN
         ALTER PUBLICATION supabase_realtime ADD TABLE public.road_closures;
-    END IF;
-    
-    IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'teams' AND schemaname = 'public') THEN
-        ALTER PUBLICATION supabase_realtime ADD TABLE public.teams;
-    END IF;
+    EXCEPTION WHEN duplicate_object THEN
+        NULL;
+    END;
 
-    IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'staff' AND schemaname = 'public') THEN
+    BEGIN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.teams;
+    EXCEPTION WHEN duplicate_object THEN
+        NULL;
+    END;
+
+    BEGIN
         ALTER PUBLICATION supabase_realtime ADD TABLE public.staff;
-    END IF;
+    EXCEPTION WHEN duplicate_object THEN
+        NULL;
+    END;
 END $$;
 `}
                     />
