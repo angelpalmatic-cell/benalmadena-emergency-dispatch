@@ -398,8 +398,8 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
     }
   };
 
-  const handleAddClosure = async (latlng: L.LatLng) => {
-    if (!isAddingClosure) return;
+  const handleAddClosure = async (latlng: L.LatLng, force: boolean = false) => {
+    if (!isAddingClosure && !force) return;
     const name = prompt("Nombre o descripción del corte de carretera:");
     if (!name) return;
     
@@ -564,8 +564,8 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
              <button 
                className="w-full text-left p-4 text-[11px] font-black uppercase text-white hover:bg-red-600 hover:scale-[1.02] active:scale-95 rounded-2xl flex items-center gap-4 transition-all group"
                onClick={() => {
-                 setIncidentCoords([contextMenu.latlng.lat, contextMenu.latlng.lng]);
-                 setOpenNewIncident(true);
+                 localStorage.setItem('pending_coords', JSON.stringify([contextMenu.latlng.lat, contextMenu.latlng.lng]));
+                 setCurrentView(View.NEW_INCIDENT);
                  setContextMenu(null);
                }}
              >
@@ -580,6 +580,7 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
                onClick={() => {
                  setRouteOrigin([contextMenu.latlng.lat, contextMenu.latlng.lng]);
                  setRoutingActive(true);
+                 setShowRoute(true); // Must be true for the effect to render the control
                  setContextMenu(null);
                }}
              >
@@ -592,7 +593,7 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
              <button 
                className="w-full text-left p-4 text-[11px] font-black uppercase text-white hover:bg-orange-600 hover:scale-[1.02] active:scale-95 rounded-2xl flex items-center gap-4 transition-all group"
                onClick={() => {
-                 handleAddClosure(contextMenu.latlng);
+                 handleAddClosure(contextMenu.latlng, true); // Direct call bypasses state check
                  setContextMenu(null);
                }}
              >
