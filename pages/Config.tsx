@@ -229,16 +229,16 @@ const Config: React.FC = () => {
               </div>
 
               <div className="p-8 space-y-8">
-                <div className="bg-blue-600/5 border border-primary/20 rounded-2xl p-6 flex gap-4">
-                  <span className="material-symbols-outlined text-primary text-3xl">info</span>
-                  <div>
-                    <p className="text-white font-bold text-sm">¿Cómo habilitar las nuevas funciones?</p>
-                    <p className="text-[#92adc9] text-[11px] mt-1 leading-relaxed">
-                      Para activar los <b>Equipos</b> y las <b>Carreteras Cortadas</b>, necesitamos ejecutar una pequeña instrucción en el servidor.
-                      Por seguridad, necesitas tu <b>SERVICE_ROLE_KEY</b> (la clave secreta que encuentras en Supabase &gt; Settings &gt; API).
-                    </p>
-                  </div>
-                </div>
+                 <div className="bg-red-600/10 border border-red-600/20 rounded-2xl p-6 flex gap-4">
+                   <span className="material-symbols-outlined text-red-600 text-3xl">warning</span>
+                   <div>
+                     <p className="text-white font-bold text-sm">Error: "Missing path column" o "Schema Cache"?</p>
+                     <p className="text-[#92adc9] text-[11px] mt-1 leading-relaxed">
+                       Si ves un error sobre la columna <b>'path'</b>, copia el código de abajo y ejecútalo en el <b>SQL Editor</b> de Supabase. 
+                       Luego, <b>recarga la página (Ctrl+F5)</b>.
+                     </p>
+                   </div>
+                 </div>
 
                 <div className="space-y-4">
                   <div className="space-y-2">
@@ -247,31 +247,51 @@ const Config: React.FC = () => {
                       readOnly
                       id="sql_textarea"
                       className="w-full h-48 bg-black/40 border border-white/5 rounded-2xl text-[10px] font-mono p-6 text-primary leading-relaxed resize-none"
-                      value={`-- 1. CREAR TABLAS (SI NO EXISTEN)
-CREATE TABLE IF NOT EXISTS road_closures (id UUID DEFAULT gen_random_uuid() PRIMARY KEY, name TEXT, coords JSONB, path JSONB, created_at TIMESTAMPTZ DEFAULT NOW());
-ALTER TABLE road_closures ADD COLUMN IF NOT EXISTS path JSONB DEFAULT NULL;
+                      value={`-- 🚨 SOLUCIÓN AL ERROR DE COLUMNA 'PATH'
+-- Ejecuta esto si ves errores al cargar el mapa
 
-CREATE TABLE IF NOT EXISTS teams (id UUID DEFAULT gen_random_uuid() PRIMARY KEY, name TEXT, members JSONB DEFAULT '[]', created_at TIMESTAMPTZ DEFAULT NOW());
+-- 1. ASEGURAR TABLA Y COLUMNA
+CREATE TABLE IF NOT EXISTS public.road_closures (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    name TEXT,
+    coords JSONB,
+    path JSONB DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
 
--- 2. HABILITAR PERMISOS (RLS)
-ALTER TABLE road_closures ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "Public Full Access" ON road_closures;
-CREATE POLICY "Public Full Access" ON road_closures FOR ALL USING (true) WITH CHECK (true);
+-- Forzar adición de la columna path por si la tabla ya existía
+ALTER TABLE public.road_closures ADD COLUMN IF NOT EXISTS path JSONB DEFAULT '[]'::jsonb;
 
-ALTER TABLE teams ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "Public Full Access" ON teams;
-CREATE POLICY "Public Full Access" ON teams FOR ALL USING (true) WITH CHECK (true);
+-- 2. ASEGURAR OTRAS TABLAS
+CREATE TABLE IF NOT EXISTS public.teams (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    name TEXT,
+    members JSONB DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
 
-ALTER TABLE staff ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "Public Full Access Staff" ON staff;
-CREATE POLICY "Public Full Access Staff" ON staff FOR ALL USING (true) WITH CHECK (true);
+-- 3. PERMISOS (RLS)
+ALTER TABLE public.road_closures ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Public Full Access" ON public.road_closures;
+CREATE POLICY "Public Full Access" ON public.road_closures FOR ALL USING (true) WITH CHECK (true);
 
--- 3. ACTIVAR TIEMPO REAL
--- Si esto da error, no te preocupes, es que ya está activo.
-DROP PUBLICATION IF EXISTS temp_pub; -- truco para limpiar
-ALTER PUBLICATION supabase_realtime ADD TABLE road_closures;
-ALTER PUBLICATION supabase_realtime ADD TABLE teams;
-ALTER PUBLICATION supabase_realtime ADD TABLE staff;
+ALTER TABLE public.teams ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Public Full Access" ON public.teams;
+CREATE POLICY "Public Full Access" ON public.teams FOR ALL USING (true) WITH CHECK (true);
+
+ALTER TABLE public.staff ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Public Full Access Staff" ON public.staff;
+CREATE POLICY "Public Full Access Staff" ON public.staff FOR ALL USING (true) WITH CHECK (true);
+
+-- 4. RECARGAR CACHE DE TABLAS
+-- Esto ayuda a que PostgREST reconozca la nueva columna inmediatamente
+NOTIFY pgrst, 'reload schema';
+
+-- 5. TIEMPO REAL
+-- Ignora errores en esta sección si ya están activos
+ALTER PUBLICATION supabase_realtime ADD TABLE public.road_closures;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.teams;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.staff;
 `}
                     />
                   </div>
