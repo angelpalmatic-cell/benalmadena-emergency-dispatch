@@ -99,7 +99,7 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
       fetchStaff();
       fetchTeams();
       fetchRoadClosures();
-    }, 5000); // Poll every 5s
+    }, 30000); // Poll every 30s as requested
     return () => clearInterval(poller);
   }, []);
 
@@ -158,16 +158,28 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
     });
 
     activeStaff.forEach(p => {
-      if (p.status === 'PANIC' && p.lastCoords) {
-        const panicIcon = L.divIcon({
+      if (p.lastCoords && p.lastCoords.length === 2) {
+        const isPanic = p.status === 'PANIC';
+        const isBusy = p.status === 'BUSY' || p.status === 'EN_CAMINO' || p.status === 'EN_LUGAR';
+        
+        let iconColor = 'bg-blue-500';
+        if (p.department === Department.FIRE) iconColor = 'bg-red-500';
+        if (p.department === Department.CIVIL_PROTECTION) iconColor = 'bg-orange-500';
+        if (isPanic) iconColor = 'bg-red-600 animate-ping';
+
+        const staffIcon = L.divIcon({
           className: 'custom-div-icon',
-          html: `<div class="size-12 bg-red-600 rounded-full border-4 border-white flex items-center justify-center shadow-2xl animate-ping">
-                    <span class="material-symbols-outlined text-white text-2xl">emergency_home</span>
-                   </div>`,
-          iconSize: [48, 48],
-          iconAnchor: [24, 24]
+          html: `<div class="size-8 ${iconColor} rounded-lg border-2 border-white flex items-center justify-center shadow-lg transform hover:scale-125 transition-all">
+                    <span class="material-symbols-outlined text-white text-[16px]">${p.department === Department.POLICE ? 'local_police' : 'medical_services'}</span>
+                    <div class="absolute -top-6 left-1/2 -translate-x-1/2 bg-black/80 text-white text-[8px] px-1.5 py-0.5 rounded font-black whitespace-nowrap border border-white/20">${p.indicative}</div>
+                 </div>`,
+          iconSize: [32, 32],
+          iconAnchor: [16, 16]
         });
-        L.marker(p.lastCoords, { icon: panicIcon }).addTo(mapRef.current!);
+        
+        L.marker(p.lastCoords as [number, number], { icon: staffIcon })
+          .addTo(mapRef.current!)
+          .bindPopup(`<b>${p.indicative}</b><br>${p.name}<br>Estado: ${p.status}`);
       }
     });
 
