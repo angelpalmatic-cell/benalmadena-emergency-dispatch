@@ -44,6 +44,8 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
   const [isSelectingOrigin, setIsSelectingOrigin] = useState(false);
   const [originNameSearch, setOriginNameSearch] = useState('');
   const [destNameSearch, setDestNameSearch] = useState('');
+  const [lastNotification, setLastNotification] = useState<string | null>(null);
+  const [showNotificationBanner, setShowNotificationBanner] = useState(false);
   const [avoidClosures, setAvoidClosures] = useState(true);
   const [orsKey, setOrsKey] = useState(localStorage.getItem('ors_key') || '');
 
@@ -101,9 +103,22 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
       fetchStaff();
       fetchTeams();
       fetchRoadClosures();
-    }, 30000); // Poll every 30s as requested
-    return () => clearInterval(poller);
-  }, []);
+    }, 30000); // 30s
+    
+    // Check for new incidents to show banners
+    const intervalAlert = setInterval(() => {
+        const lastInc = incidents[0];
+        if (lastInc && (Date.now() - new Date(lastInc.createdAt).getTime()) < 60000) {
+           setLastNotification(`⚠️ NUEVA INCIDENCIA: ${lastInc.type} - ${lastInc.location}`);
+           setShowNotificationBanner(true);
+        }
+    }, 10000);
+
+    return () => {
+        clearInterval(poller);
+        clearInterval(intervalAlert);
+    };
+  }, [incidents]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -121,7 +136,11 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
       }).addTo(mapRef.current);
 
       mapRef.current.on('contextmenu', (e: L.LeafletMouseEvent) => {
-        setContextMenu({ x: e.containerPoint.x, y: e.containerPoint.y, latlng: e.latlng });
+        setContextMenu({ 
+          x: (e.originalEvent as MouseEvent).clientX, 
+          y: (e.originalEvent as MouseEvent).clientY, 
+          latlng: e.latlng 
+        });
       });
       mapRef.current.on('click', (e: L.LeafletMouseEvent) => {
         setContextMenu(null);
