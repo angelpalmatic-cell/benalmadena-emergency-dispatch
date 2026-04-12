@@ -247,7 +247,32 @@ const Config: React.FC = () => {
                       readOnly
                       id="sql_textarea"
                       className="w-full h-48 bg-black/40 border border-white/5 rounded-2xl text-[10px] font-mono p-6 text-primary leading-relaxed resize-none"
-                      value={`-- REPARAR Y ACTUALIZAR TABLAS\nCREATE TABLE IF NOT EXISTS road_closures (id UUID DEFAULT gen_random_uuid() PRIMARY KEY, name TEXT, coords JSONB, path JSONB, created_at TIMESTAMPTZ DEFAULT NOW());\nALTER TABLE road_closures ADD COLUMN IF NOT EXISTS path JSONB DEFAULT NULL;\n\nCREATE TABLE IF NOT EXISTS teams (id UUID DEFAULT gen_random_uuid() PRIMARY KEY, name TEXT, members JSONB DEFAULT '[]', created_at TIMESTAMPTZ DEFAULT NOW());\n\n-- PERMISOS PUBLICOS (ARREGLA ERRORES DE GUARDADO)\nALTER TABLE road_closures ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "P1" ON road_closures;\nCREATE POLICY "P1" ON road_closures FOR ALL USING (true) WITH CHECK (true);\n\nALTER TABLE teams ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "P2" ON teams;\nCREATE POLICY "P2" ON teams FOR ALL USING (true) WITH CHECK (true);\n\nALTER TABLE staff ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "P3" ON staff;\nCREATE POLICY "P3" ON staff FOR ALL USING (true) WITH CHECK (true);\n\n-- ACTIVAR REALTIME\nALTER PUBLICATION supabase_realtime ADD TABLE road_closures, teams, staff;\n`}
+                      value={`-- 1. CREAR TABLAS (SI NO EXISTEN)
+CREATE TABLE IF NOT EXISTS road_closures (id UUID DEFAULT gen_random_uuid() PRIMARY KEY, name TEXT, coords JSONB, path JSONB, created_at TIMESTAMPTZ DEFAULT NOW());
+ALTER TABLE road_closures ADD COLUMN IF NOT EXISTS path JSONB DEFAULT NULL;
+
+CREATE TABLE IF NOT EXISTS teams (id UUID DEFAULT gen_random_uuid() PRIMARY KEY, name TEXT, members JSONB DEFAULT '[]', created_at TIMESTAMPTZ DEFAULT NOW());
+
+-- 2. HABILITAR PERMISOS (RLS)
+ALTER TABLE road_closures ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Public Full Access" ON road_closures;
+CREATE POLICY "Public Full Access" ON road_closures FOR ALL USING (true) WITH CHECK (true);
+
+ALTER TABLE teams ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Public Full Access" ON teams;
+CREATE POLICY "Public Full Access" ON teams FOR ALL USING (true) WITH CHECK (true);
+
+ALTER TABLE staff ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Public Full Access Staff" ON staff;
+CREATE POLICY "Public Full Access Staff" ON staff FOR ALL USING (true) WITH CHECK (true);
+
+-- 3. ACTIVAR TIEMPO REAL
+-- Si esto da error, no te preocupes, es que ya está activo.
+DROP PUBLICATION IF EXISTS temp_pub; -- truco para limpiar
+ALTER PUBLICATION supabase_realtime ADD TABLE road_closures;
+ALTER PUBLICATION supabase_realtime ADD TABLE teams;
+ALTER PUBLICATION supabase_realtime ADD TABLE staff;
+`}
                     />
                   </div>
 
