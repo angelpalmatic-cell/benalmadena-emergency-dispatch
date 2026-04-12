@@ -217,11 +217,12 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
         const c: [number, number] = [feat.geometry.coordinates[1], feat.geometry.coordinates[0]];
         mapRef.current?.flyTo(c, 18);
         
-        // --- OVERPASS API: Paint Street Red ---
+        // --- OVERPASS API: Paint Street Red (Using BBOX for Benalmadena) ---
         try {
            const streetName = feat.properties.street || feat.properties.name;
            if (streetName) {
-             const overpassQuery = `[out:json];way["name"="${streetName}"]["addr:city"="Benalmádena"];out geom;`;
+             const bbox = "36.55,-4.59,36.65,-4.45"; // Benalmadena area
+             const overpassQuery = `[out:json][timeout:25];way["name"~"${streetName}",i](${bbox});out geom;`;
              const overpassRes = await fetch(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(overpassQuery)}`);
              const overpassData = await overpassRes.json();
              
@@ -229,16 +230,13 @@ const Dashboard: React.FC<DashboardProps> = ({ setCurrentView, currentUser, mess
                 overpassData.elements.forEach((el: any) => {
                   if (el.geometry) {
                     const polyCoords = el.geometry.map((g: any) => [g.lat, g.lon]);
-                    L.polyline(polyCoords, { color: 'red', weight: 10, opacity: 0.6 })
-                      .addTo(mapRef.current!)
-                      .bindPopup(`CALLE: ${streetName}`)
-                      .on('click', (e) => (e.target as L.Polyline).remove());
+                    L.polyline(polyCoords, { color: 'red', weight: 12, opacity: 0.8 }).addTo(mapRef.current!).bindPopup(`CALLE: ${streetName}`);
                   }
                 });
              }
            }
         } catch(ovErr) { console.warn('Overpass failed', ovErr); }
-        // ----------------------------------------
+        // --------------------------------------------
 
         const highlightIcon = L.divIcon({
           className: 'custom-div-icon',

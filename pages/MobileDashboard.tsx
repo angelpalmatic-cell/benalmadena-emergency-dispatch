@@ -27,6 +27,7 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
   const watchIdRef = useRef<number | null>(null);
   const [needsPermission, setNeedsPermission] = useState(false);
   const [pushStatus, setPushStatus] = useState<'IDLE' | 'REGISTERING' | 'ACTIVE' | 'ERROR'>('IDLE');
+  const [gpsDebug, setGpsDebug] = useState<string>('Esperando señal...');
   const [showDiagnosticModal, setShowDiagnosticModal] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [debugEndpoint, setDebugEndpoint] = useState<string>('');
@@ -281,13 +282,17 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
       if (watchId) navigator.geolocation.clearWatch(watchId);
       watchId = navigator.geolocation.watchPosition(
         async (pos) => {
-          const { latitude, longitude } = pos.coords;
+          const { latitude, longitude, accuracy } = pos.coords;
+          setGpsDebug(`GPS ON: ${latitude.toFixed(5)}, ${longitude.toFixed(5)} (±${accuracy.toFixed(0)}m)`);
           console.log(`MobileDashboard: Updating GPS (${highAccuracy ? 'High' : 'Low'} Accuracy)...`, latitude, longitude);
           await supabase.from('staff').update({
             lastCoords: [latitude, longitude]
           }).eq('id', currentUser.id);
         },
-        (err) => console.error('GPS Error:', err),
+        (err) => {
+          setGpsDebug(`ERROR GPS: ${err.message}`);
+          console.error('GPS Error:', err);
+        },
         { enableHighAccuracy: highAccuracy, timeout: 10000, maximumAge: highAccuracy ? 0 : 60000 }
       );
     };
@@ -301,9 +306,10 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
         console.log('MobileDashboard: Starting low-accuracy heartbeat geolocation');
         heartbeatInterval = setInterval(() => {
             navigator.geolocation.getCurrentPosition(async (pos) => {
-                const { latitude, longitude } = pos.coords;
+                const { latitude, longitude, accuracy } = pos.coords;
+                setGpsDebug(`HEARTBEAT: ${latitude.toFixed(5)} (±${accuracy.toFixed(1)}m)`);
                 await supabase.from('staff').update({ lastCoords: [latitude, longitude] }).eq('id', currentUser.id);
-            });
+            }, (err) => setGpsDebug(`HB ERROR: ${err.message}`));
         }, 60000); 
     }
 
@@ -622,7 +628,21 @@ const MobileDashboard: React.FC<MobileDashboardProps> = ({ currentUser, onSendMe
                   }}
                   className="h-16 bg-blue-500 rounded-2xl text-[11px] font-black uppercase text-white shadow-xl border-b-4 border-black/30 flex items-center justify-center gap-2"
                 >
-                  <span className="material-symbols-outlined text-sm">info</span>
+                  {statusMessage && (
+                    <div className={`p-4 rounded-2xl text-[10px] font-black uppercase text-center animate-pulse ${statusMessage.includes('ERROR') ? 'bg-red-600/20 text-red-500' : 'bg-primary/20 text-primary'}`}>
+                      {statusMessage}
+                    </div>
+                  )}
+
+                  <div className="bg-black/40 p-4 rounded-2xl border border-white/5 space-y-2">
+                     <div className="flex justify-between items-center">
+                        <p className="text-[9px] font-black text-[#92adc9] uppercase tracking-widest">Estado GPS:</p>
+                        <div className="flex items-center gap-2">
+                           <div className={`size-2 rounded-full ${gpsDebug.includes('ON') || gpsDebug.includes('HEARTBEAT') ? 'bg-green-500' : 'bg-red-500'} animate-pulse`}></div>
+                           <span className="text-[10px] font-black text-white">{gpsDebug}</span>
+                        </div>
+                     </div>
+                  </div><span className="material-symbols-outlined text-sm">info</span>
                   Ver Detalles
                 </button>
               )}
